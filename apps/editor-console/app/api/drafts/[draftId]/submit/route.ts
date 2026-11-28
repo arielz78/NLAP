@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 
+import { startConfirmAfterSubmit } from "@/lib/server/confirm-issue";
 import { notifySubmission } from "@/lib/server/notify-submission";
 import {
   StaleDraftError,
@@ -40,7 +41,11 @@ export async function POST(
       parsed.data.occurredAt,
     );
     after(() => notifySubmission(result.submission));
-    return NextResponse.json(result);
+    // A replay of a submit already saved started its job the first time; Retry covers the rest.
+    if (result.replayed) return NextResponse.json(result);
+    // The submission is saved. A failed start is returned, not thrown, so the page offers Retry.
+    const confirmDispatch = await startConfirmAfterSubmit(result.submission.issueDate);
+    return NextResponse.json({ ...result, confirmDispatch });
   } catch (error) {
     const status =
       error instanceof StaleDraftError

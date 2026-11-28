@@ -7,7 +7,9 @@
 
 const REPO = "arielz78/NLAP";
 const WORKFLOW = "build-week.yml";
-const API = `https://api.github.com/repos/${REPO}/actions/workflows/${WORKFLOW}`;
+const workflowApi = (workflow: string) =>
+  `https://api.github.com/repos/${REPO}/actions/workflows/${workflow}`;
+const API = workflowApi(WORKFLOW);
 
 export type BuildStep = {
   name: string;
@@ -48,9 +50,9 @@ export function nextIssueDate(today: string): string {
   return date.toISOString().slice(0, 10);
 }
 
-function headers(env: Record<string, string | undefined>) {
+function headers(env: Record<string, string | undefined>, feature = "The Build button") {
   const token = env.GITHUB_DISPATCH_TOKEN?.trim();
-  if (!token) throw new BuildWeekError("The Build button is not set up: GITHUB_DISPATCH_TOKEN is missing.");
+  if (!token) throw new BuildWeekError(`${feature} is not set up: GITHUB_DISPATCH_TOKEN is missing.`);
   return {
     Authorization: `Bearer ${token}`,
     Accept: "application/vnd.github+json",
@@ -58,19 +60,41 @@ function headers(env: Record<string, string | undefined>) {
   };
 }
 
+/**
+ * Starts a workflow_dispatch workflow on master. `what` names the job in errors ("the build").
+ * Throws BuildWeekError unless GitHub answers 204.
+ */
+export async function dispatchWorkflow(
+  workflow: string,
+  inputs: Record<string, string>,
+  options: {
+    what: string;
+    feature?: string;
+    env?: Record<string, string | undefined>;
+    fetchImpl?: typeof fetch;
+  },
+): Promise<void> {
+  const { what, feature, env = process.env, fetchImpl = fetch } = options;
+  const response = await fetchImpl(`${workflowApi(workflow)}/dispatches`, {
+    method: "POST",
+    headers: { ...headers(env, feature), "Content-Type": "application/json" },
+    body: JSON.stringify({ ref: "master", inputs }),
+  });
+  if (response.status !== 204) {
+    throw new BuildWeekError(`GitHub did not start ${what} (HTTP ${response.status}).`);
+  }
+}
+
 export async function startBuild(
   issueDate: string,
   env: Record<string, string | undefined> = process.env,
   fetchImpl: typeof fetch = fetch,
 ): Promise<void> {
-  const response = await fetchImpl(`${API}/dispatches`, {
-    method: "POST",
-    headers: { ...headers(env), "Content-Type": "application/json" },
-    body: JSON.stringify({ ref: "master", inputs: { issue_date: issueDate, publish: "true" } }),
-  });
-  if (response.status !== 204) {
-    throw new BuildWeekError(`GitHub did not start the build (HTTP ${response.status}).`);
-  }
+  await dispatchWorkflow(
+    WORKFLOW,
+    { issue_date: issueDate, publish: "true" },
+    { what: "the build", env, fetchImpl },
+  );
 }
 
 // The workflow's steps, grouped into what the editor needs to see. A step not listed here is hidden.

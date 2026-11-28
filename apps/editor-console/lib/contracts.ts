@@ -1,4 +1,6 @@
-export const sectionIds = ["families", "couples", "golden-age"] as const;
+import type { ConfirmStatus } from "@/lib/confirm-status";
+
+export const sectionIds =["families", "couples", "golden-age"] as const;
 
 export type SectionId = (typeof sectionIds)[number];
 export type ReplacementStatus = "clean" | "override" | "unavailable";
@@ -191,6 +193,8 @@ export interface EditorWorkspace {
   persistence: PersistenceMode;
   notice?: string;
   submission?: SubmissionSnapshot;
+  /** The Confirm job's latest receipt for `submission`; null before the runner writes one. */
+  confirm?: ConfirmStatus | null;
   baseSubmission?: SubmissionSnapshot;
   submissionHistory: SubmissionSnapshot[];
 }

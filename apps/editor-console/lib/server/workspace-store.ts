@@ -18,6 +18,11 @@ import {
   createReopenedDraft,
   createSubmission,
 } from "@/lib/draft-domain";
+import {
+  type ConfirmReceiptStatus,
+  type ConfirmStatus,
+  receiptToConfirmStatus,
+} from "@/lib/confirm-status";
 import { mockIssueBuild } from "@/lib/mock-issue";
 
 const DEMO_DRAFT_ID = "20000000-0000-4000-8000-000000000001";
@@ -215,6 +220,9 @@ export class PostgresWorkspaceStore {
       ORDER BY issue_revision
     `) as unknown as SubmissionRow[];
     const submissionHistory = submissionRows.map(rowToSubmission);
+    const submission = submissionHistory.find(
+      (item) => item.draftId === row.id,
+    );
 
     return {
       build: row.bundle,
@@ -231,9 +239,10 @@ export class PostgresWorkspaceStore {
       },
       events: eventRows.map(rowToEvent),
       persistence: "postgres",
-      submission: submissionHistory.find(
-        (submission) => submission.draftId === row.id,
-      ),
+      submission,
+      confirm: submission
+        ? await this.loadConfirmStatus(submission.submissionId)
+        : null,
       baseSubmission: submissionHistory.find(
         (submission) =>
           submission.submissionId === row.reopened_from_submission_id,
@@ -446,6 +455,7 @@ export class PostgresWorkspaceStore {
       draft: workspace.draft,
       event,
       submission: workspace.submission,
+      replayed: true,
     };
   }
 
@@ -708,6 +718,38 @@ export class PostgresWorkspaceStore {
     }
   }
 
+  /**
+   * The Confirm job's current state for a submission: its latest receipt, or null before the
+   * runner has written one. `submissionId` is the public id (submissions.submission_id); receipts
+   * reference the row's own key (submissions.id). Read-only: the runner appends the receipts.
+   */
+  async loadConfirmStatus(submissionId: string): Promise<ConfirmStatus | null> {
+    const rows = (await this.sql`
+      SELECT r.status, r.details, r.recorded_at
+      FROM submission_receipts r
+      JOIN submissions s ON s.id = r.submission_id
+      WHERE s.submission_id = ${submissionId}::uuid
+      ORDER BY r.recorded_at DESC, r.id DESC
+      LIMIT 1
+    `) as unknown as Array<{
+      status: ConfirmReceiptStatus;
+      details: Record<string, unknown> | null;
+      recorded_at: string;
+    }>;
+    return receiptToConfirmStatus(rows[0]);
+  }
+
+  /** The issue date a submission is for, or null when there is no such submission. */
+  async loadSubmissionIssueDate(submissionId: string): Promise<string | null> {
+    const rows = (await this.sql`
+      SELECT snapshot ->> 'issueDate' AS issue_date
+      FROM submissions
+      WHERE submission_id = ${submissionId}::uuid
+      LIMIT 1
+    `) as unknown as Array<{ issue_date: string | null }>;
+    return rows[0]?.issue_date ?? null;
+  }
+
   async listSubmissions(issueBuildId: string) {
     const rows = (await this.sql`
       SELECT
@@ -788,6 +830,8 @@ export interface SubmitResult {
   draft: DraftSnapshot;
   event: InteractionEvent;
   submission: SubmissionSnapshot;
+  /** True when this submit was already saved by an earlier request with the same event id. */
+  replayed?: boolean;
 }
 
 export async function submitPostgresDraft(
@@ -816,6 +860,14 @@ export async function reopenPostgresSubmission(
     clientEventId,
     occurredAt,
   );
+}
+
+export async function loadPostgresConfirmStatus(submissionId: string) {
+  return productionStore().loadConfirmStatus(submissionId);
+}
+
+export async function loadPostgresSubmissionIssueDate(submissionId: string) {
+  return productionStore().loadSubmissionIssueDate(submissionId);
 }
 
 export async function listPostgresSubmissions(issueBuildId: string) {

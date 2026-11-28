@@ -23,6 +23,7 @@ import {
 import { assessReplacement } from "@/lib/replacement-rules";
 import { formatSchedule } from "@/lib/format-schedule";
 import { BuildWeekButton } from "@/components/build-week-button";
+import { ConfirmStatusPanel } from "@/components/confirm-status";
 
 const issueDateFormatter = new Intl.DateTimeFormat("en-CA", {
   month: "long",
@@ -380,6 +381,8 @@ export function EditorConsole({
   // a half-typed event of his own exists only in this page, so he leaves when he chooses to.
   const [signedOut, setSignedOut] = useState(false);
   const [confirmingSubmit, setConfirmingSubmit] = useState(false);
+  // The submission whose Confirm job the submit could not start (shown as "Draft not started").
+  const [confirmNotStartedFor, setConfirmNotStartedFor] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
   const storageKey = `r8-editor:v2:${workspace.build.id}`;
@@ -616,16 +619,22 @@ export function EditorConsole({
               draft: EditorWorkspace["draft"];
               event: InteractionEvent;
               submission: SubmissionSnapshot;
+              confirmDispatch?: { started: boolean; error?: string };
             }
           | { error: string };
         if (!response.ok || !("draft" in body)) {
           throw new Error("error" in body ? body.error : "The issue could not be submitted.");
         }
+        // The submission is saved either way; a job that did not start gets a Retry.
+        setConfirmNotStartedFor(
+          body.confirmDispatch?.started === false ? body.submission.submissionId : null,
+        );
         setWorkspace((current) => ({
           ...current,
           draft: body.draft,
           events: [...current.events, body.event],
           submission: body.submission,
+          confirm: null,
           submissionHistory: current.submissionHistory.some(
             (submission) => submission.submissionId === body.submission.submissionId,
           )
@@ -796,6 +805,15 @@ export function EditorConsole({
                 {workspace.submission.submissionId.slice(0, 8)} · {changedCount}{" "}
                 {changedCount === 1 ? "change" : "changes"} in the final lineup
               </span>
+            )}
+            {!isDemo && (
+              <ConfirmStatusPanel
+                key={workspace.submission.submissionId}
+                submissionId={workspace.submission.submissionId}
+                submittedAt={workspace.submission.submittedAt}
+                initialConfirm={workspace.confirm ?? null}
+                dispatchFailed={confirmNotStartedFor === workspace.submission.submissionId}
+              />
             )}
           </div>
           <button
@@ -1024,7 +1042,7 @@ export function EditorConsole({
             <p>
               {isDemo
                 ? "This only records a simulated submitted state in this browser. It does not create a PostgreSQL submission or contact Airtable."
-                : `This creates immutable submission revision ${workspace.draft.issueRevision}. It does not write to Airtable or run the copywriter.`}
+                : `This creates immutable submission revision ${workspace.draft.issueRevision}, then writes the blurbs and fills the Beehiiv draft. It does not write to Airtable.`}
             </p>
             <div className="dialog-summary">
               <span>{15 - selfFilledCount} selected events</span>

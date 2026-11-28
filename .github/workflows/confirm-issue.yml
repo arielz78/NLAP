@@ -1,0 +1,49 @@
+name: Confirm issue
+run-name: Confirm ${{ inputs.issue_date }}
+
+# Ship-plan item 17, Confirm half (Decision_Log §117). The console starts this when the editor submits his lineup:
+# his submission (Neon) → blurbs to his copy rules → saved to Neon (submission_receipts) → a beehiiv draft is
+# duplicated from the last issue and its 15 event items replaced. Never schedules or sends. Airtable is not touched.
+# A rerun reuses saved blurbs and refuses a submission that already has a draft (scripts/confirm/confirmIssue.js).
+# The repo is public: blurbs and event text stay out of this log; they are in Neon and in the draft.
+on:
+  workflow_dispatch:
+    inputs:
+      issue_date:
+        description: Issue date (YYYY-MM-DD, a Thursday)
+        required: true
+
+# One Confirm per issue at a time, so a Retry pressed while a run is still queued cannot make two drafts.
+concurrency:
+  group: confirm-${{ inputs.issue_date }}
+  cancel-in-progress: false
+
+jobs:
+  confirm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check the issue date
+        env:
+          ISSUE: ${{ inputs.issue_date }}
+        run: |
+          [[ "$ISSUE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "Not a date: $ISSUE"; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Write the blurbs and fill the draft
+        env:
+          ISSUE: ${{ inputs.issue_date }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          set +e -o pipefail
+          node scripts/confirm/confirmIssue.js --issue "$ISSUE" > "$RUNNER_TEMP/confirm.log" 2>&1; code=$?
+          # Counts and outcome lines only; blurb text stays out of the public log.
+          grep -E '^(Saved|Reusing|Replaced|Draft filled|No submission|Submission )|Error|→' "$RUNNER_TEMP/confirm.log" | cut -c1-300 || true
+          [ $code -ne 0 ] && tail -3 "$RUNNER_TEMP/confirm.log" | cut -c1-300
+          exit $code

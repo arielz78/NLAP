@@ -247,6 +247,10 @@ jobs:
       - name: Test source liveness check
         run: node --test scripts/sourceLivenessCheck.test.js
 
+      # Fake database, model and beehiiv: no request leaves the runner.
+      - name: Test the Confirm job
+        run: node --test scripts/confirm/confirmIssue.test.js scripts/confirm/beehiivFill.test.js
+
       # The check against the console's TypeScript contract skips itself here: this job
       # does not install apps/editor-console. A skipped check is not a passed check.
       - name: Test bundle converter

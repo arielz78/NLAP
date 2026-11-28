@@ -375,6 +375,48 @@ svg {
   }
 }
 
+/* Confirm job status under "Lineup submitted." (Decision_Log §117). Reuses the build pills. */
+.confirm-status {
+  margin-top: 0.6rem;
+}
+
+.confirm-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.confirm-status .build-week-pill {
+  cursor: default;
+}
+
+/* Undo ".submitted-banner span" (block, small, muted) inside the status line. */
+.submitted-banner .confirm-status .build-week-pill {
+  display: inline-flex;
+  margin-top: 0;
+  font-size: 0.82rem;
+}
+
+.submitted-banner .confirm-status .build-week-pill > span {
+  display: inline-block;
+  margin-top: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+.submitted-banner .confirm-status .build-week-status {
+  display: inline;
+  margin-top: 0;
+}
+
+.confirm-warnings {
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+  color: var(--ink);
+  font-size: 0.74rem;
+}
+
 .save-state {
   gap: 0.36rem;
   color: var(--green);
