@@ -2793,3 +2793,18 @@ plus the Beehiiv fill.
 
 **Accepted cost:** `generateBlurbs.js` and `pushToBeehiiv.js` need a Neon read path; the Airtable-side guards
 (lock, `integrityCheck`) no longer cover published copy.
+
+**Copy rules (Ariel, 2026-11-28, #166).** Set from what the editor publishes, not only his SOP (`meetings/2026-11-04.md`):
+over the last 8 issues (120 events) 86% of titles are ≤5 words, 72% of descriptions exactly 10 (91% within 9–11),
+and 98% of CTAs 2–3 words, almost always a verb plus the event's own noun ("See Pet Expo"). The target goes in the
+prompt; the accepted range is a word-count check in code.
+
+| Field | Target | Accepted |
+|---|---|---|
+| Title | 5 words | ≤6 |
+| Description | 10 words | 9–11 |
+| CTA | 3 words, verb + the event's noun, no generic urgency | 2–3 |
+
+No invented details (prompt only; not checkable in code). A blurb outside its range is regenerated once; if it still
+misses, it ships to the draft and the console lists it for the editor after he submits ("Families slot 3: title 8
+words"). Nothing is marked inside the Beehiiv draft, so a missed marker cannot reach subscribers.
