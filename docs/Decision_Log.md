@@ -2808,3 +2808,28 @@ prompt; the accepted range is a word-count check in code.
 No invented details (prompt only; not checkable in code). A blurb outside its range is regenerated once; if it still
 misses, it ships to the draft and the console lists it for the editor after he submits ("Families slot 3: title 8
 words"). Nothing is marked inside the Beehiiv draft, so a missed marker cannot reach subscribers.
+
+**Amendment (2026-11-28, as built, `002a60b`):** there is no separate Confirm button: the editor's Submit starts the
+job. Job state lives in the console's existing append-only `submission_receipts` table (one row per step), not a new
+status column. beehiiv's MCP refresh token, which rotates on every use, lives in `service_tokens` (migration 0004)
+and is saved before any draft work. The draft is a duplicate of the newest published issue; only the 15 event items
+are replaced. First live Submit: the Dec 3 issue, 2026-11-28.
+
+---
+
+## 118. A Source Is Flagged When It Returns Nothing (2026-11-28)
+
+**Decision:** after every hosted build, an expected source with 0 rows touched by that run, or a required field
+(title, URL, date) blank on more than half of a source's rows, opens a GitHub issue that emails Ariel. Sources with a
+known, tracked silence (Facebook #114, McMichael #128) are reported but not flagged. Rule and lists in
+`scripts/sourceLivenessCheck.json`. Ariel's call (ship-plan item 18, #158).
+
+**Why zero and not a percentage or standard deviation:** a backtest over 40 snapshots (May–Nov) found every recorded
+source break went to 0 (AllEvents and Unionville for 4 runs, Visit Vaughan for ~3.5 months, RichmondHill once), while
+small sources swing hard week to week (RichmondHill 28 → 9 → 18 → 7), so a 50% or SD rule mostly adds false alarms.
+The rule re-run on the 2026-09-20 snapshot flags all three dead sources. Known-quiet sources are listed so a known
+break does not train the reader to ignore the alert.
+
+**Not covered:** a source that is half-broken but not empty, and completeness against the site itself (a periodic
+by-hand spot audit; the editor's self-filled slots are a free recall signal). A flag does not turn the editor's
+build red.

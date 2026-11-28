@@ -4,6 +4,10 @@ Short, public-facing summary of work per session. One entry per session,
 newest at the top. The candid internal journal lives in `Execution_Log.md`
 (private); this is the distilled, shareable version.
 
+## 2026-11-28
+- Shipped the last step of the editor workflow: submitting a lineup in the console now writes the event copy to the editor's own style rules and produces a ready newsletter draft, with copy warnings and retry shown in the console. Demonstrated live with the editor.
+- Added a per-source health check after every weekly build that alerts when a source stops returning events; rule chosen from a backtest of six months of snapshots.
+
 ## 2026-11-18
 - The editor console can now build the week's slate itself: one button (or a weekly schedule) runs event collection, filtering and ranking on a cloud runner and publishes the slate to the console, with a live step-by-step progress view.
 - Hardened the cloud run after its first live attempts: full private logs on every run, retries on flaky source pages, and a line-ending fix for files that are checked by hash.

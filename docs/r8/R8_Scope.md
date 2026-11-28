@@ -25,7 +25,17 @@ After every R8 session:
 
 ---
 
-## 0. Status (2026-11-18)
+## 0. Status (2026-11-28)
+
+**2026-11-28 — Confirm live; Stage B built.** The editor's Submit now starts a runner job: his submission (Neon) →
+blurbs to his copy rules → saved → a beehiiv draft duplicated from the last issue with its 15 event items replaced
+(Decision_Log §117, `002a60b`). First live Submit: the Dec 3 issue in the 11-28 editor meeting (15 blurbs, 0
+warnings). beehiiv writes verified on Lite (#165). Item 18: failure emails come from GitHub; a source liveness
+check runs after every build (§118, `7ddba46`); left: the scheduled Friday comparison (parked). The Wed 11-25
+scheduled build ran unattended (Dec 3). Editor's UTM source changed to `vaughanbrief` (Richmond Hill blocked links
+carrying a URL). **Open on the finish line:** declare R6 done (Ariel's call) and measure the hours number (asked of
+the editor in the 11-28 meeting). The 11-18 text below is history; #111 is not the R1-workflow check (it is the
+descoped rejection logging), and that check was dropped: a broken R1 file fails loudly on import.
 
 ### Finish plan (set 2026-11-16, Sprint 5)
 
