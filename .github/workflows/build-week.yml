@@ -38,6 +38,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 80
+    permissions:
+      contents: read
+      issues: write   # the source liveness check opens an issue when a source is flagged
     env:
       ISSUE: ${{ inputs.issue_date }}
       SCHEDULED: ${{ github.event_name == 'schedule' }}
@@ -239,6 +242,25 @@ jobs:
         run: |
           npm ci
           npm run publish-build -- "$GITHUB_WORKSPACE/${{ steps.week.outputs.run_dir }}/bundle.json" --apply
+
+      # Item 18 (#158): a source that returned 0 rows, or a required field gone blank, opens an issue so the email
+      # reaches Ariel. continue-on-error keeps a flag from turning the editor's build red: the build itself is fine.
+      # The report names sources and counts only (public log, public issue).
+      - name: Source liveness check
+        id: liveness
+        if: always() && steps.week.conclusion != 'skipped'
+        continue-on-error: true
+        run: node scripts/sourceLivenessCheck.js --out "$RUNNER_TEMP/liveness.md"
+      - name: Open an issue for a flagged source
+        if: always() && steps.liveness.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [ -f "$RUNNER_TEMP/liveness.md" ] || echo "The source liveness check itself failed; see run ${{ github.run_id }}." > "$RUNNER_TEMP/liveness.md"
+          echo "" >> "$RUNNER_TEMP/liveness.md"
+          echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" >> "$RUNNER_TEMP/liveness.md"
+          gh issue create --repo "${{ github.repository }}" --title "Source check $ISSUE: a source is flagged" --body-file "$RUNNER_TEMP/liveness.md"
 
       # Runs even when a stage failed: the snapshot, R7 scores and any paid response must survive the runner.
       - name: Save the run's files to NLAP-data

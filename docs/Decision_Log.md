@@ -2769,3 +2769,27 @@ separate the two cases on this little data.
 **Not established:** the model made no marks in its first two runs. Build 2 of 11-12 had no Pokémon picks and the
 editor called it better, but that may come from the prompt wording, the added history or run-to-run variation.
 Hypothesis to test on later builds; a section short of 5 picks hits the thin-supply stop.
+
+---
+
+## 117. Record-Only: Confirm Writes to Neon and Beehiiv, Not Airtable (2026-11-28)
+
+**Decision:** the editor's Submit starts one runner job: read his submission from Neon → generate blurbs (his copy
+rules, #166) → **save the blurbs to Neon** → fill the duplicated Beehiiv draft. Airtable leaves the output path: no
+IssueItems write, no lock. A job status on the saved row (pending → running → done / failed) lets a rerun skip the
+paid call and refuse a second draft. He edits in Beehiiv; the Friday comparison (ship-plan 13a) diffs the saved
+blurbs against what he published, so his edits are captured without a console editing screen. Ariel's call,
+2026-11-28. **Amends §112:** its write → blurbs → lock → export sequence is retired, and resume comes from the saved
+row instead of the writer's receipt.
+
+**Why:** with the console in place, nothing downstream reads IssueItems except the blurb and export scripts this
+replaces; the weekly build never reads them. Candidates still come in through Airtable (R1), unchanged. One fewer
+external write is one fewer thing that can fail. Editing in Beehiiv keeps a single place for late changes, which the
+ship plan already makes final (§0 step 6).
+
+**Why Neon, not straight from the submit request:** the console runs on Vercel and the job on a GitHub runner, so the
+runner can only see the submission through shared storage; and a Vercel request would time out under a model call
+plus the Beehiiv fill.
+
+**Accepted cost:** `generateBlurbs.js` and `pushToBeehiiv.js` need a Neon read path; the Airtable-side guards
+(lock, `integrityCheck`) no longer cover published copy.

@@ -1,0 +1,23 @@
+{
+  "_rule": "Ariel, 2026-11-28 (ship-plan item 18, #158/#128). Flag an expected source that returns 0 rows in a run, or a required field blank on more than half of a source's rows. Backtest 2026-11-28: every recorded source break went to 0. Description and venue are not required: some sources never carry them.",
+  "expected": [
+    "AllEvents",
+    "BiblioCommons Markham",
+    "ChefUpstairs",
+    "Eventbrite",
+    "OnRichmondHill",
+    "PinotsPalette",
+    "RichmondHill",
+    "TRCA Calendar",
+    "Unionville",
+    "VPL",
+    "Visit Vaughan"
+  ],
+  "knownQuiet": {
+    "Facebook": "#114 — intake depends on the client sending posts",
+    "McMichael": "#128 — silent since 2026-07-28"
+  },
+  "requiredFields": ["Event Title", "URL", "Has Event Date"],
+  "blankShareLimit": 0.5,
+  "runWindowHours": 3
+}

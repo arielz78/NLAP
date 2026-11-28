@@ -243,6 +243,10 @@ jobs:
       - name: Test page extraction
         run: node --test scripts/issue-build/pageExtract.test.js
 
+      # Inline fixture snapshots only: no Airtable request.
+      - name: Test source liveness check
+        run: node --test scripts/sourceLivenessCheck.test.js
+
       # The check against the console's TypeScript contract skips itself here: this job
       # does not install apps/editor-console. A skipped check is not a passed check.
       - name: Test bundle converter
