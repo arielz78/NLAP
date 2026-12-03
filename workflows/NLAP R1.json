@@ -721,7 +721,8 @@
       "position": [
         1760,
         3872
-      ]
+      ],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -752,7 +753,8 @@
         2224,
         3872
       ],
-      "retryOnFail": true
+      "retryOnFail": true,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {

@@ -7,7 +7,6 @@
     "Eventbrite",
     "OnRichmondHill",
     "PinotsPalette",
-    "RichmondHill",
     "TRCA Calendar",
     "Unionville",
     "VPL",
@@ -15,7 +14,8 @@
   ],
   "knownQuiet": {
     "Facebook": "#114 — intake depends on the client sending posts",
-    "McMichael": "#128 — silent since 2026-07-28"
+    "McMichael": "#128 — silent since 2026-07-28",
+    "RichmondHill": "#172 — calendar blocks GitHub runners since 2026-12-02"
   },
   "requiredFields": ["Event Title", "URL", "Has Event Date"],
   "blankShareLimit": 0.5,
