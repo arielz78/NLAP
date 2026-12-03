@@ -11,11 +11,8 @@ run-name: Build ${{ inputs.issue_date || 'scheduled' }}
 # The repo is public, so this log is public: the run's own output goes to a file and only the stage
 # summary is printed. Run outputs are saved to the private repo, never uploaded as public artifacts.
 on:
-  # Every Wednesday, so the slate is in the console by 8 AM Toronto (editor, 2026-11-18). 11:30 UTC is
-  # 6:30 AM in winter and 7:30 AM in summer; GitHub can start a scheduled run late, hence the margin.
-  # A scheduled run builds the next issue by the console's rule, with R1 and publish on.
-  schedule:
-    - cron: '30 11 * * 3'
+  # The Wednesday build is started by the console's timer on Vercel (apps/editor-console/vercel.json), through
+  # this same dispatch. GitHub's own schedule started 9 hours late on 2026-11-25 and not at all by 8 PM on 12-02.
   workflow_dispatch:
     inputs:
       issue_date:

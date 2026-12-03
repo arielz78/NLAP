@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { groupSteps, latestRun, nextIssueDate, startBuild, torontoDate } from "./build-week";
+import {
+  groupSteps,
+  isCronRequest,
+  latestRun,
+  nextIssueDate,
+  startBuild,
+  startScheduledBuild,
+  torontoDate,
+} from "./build-week";
 
 describe("groupSteps", () => {
   const done = (name: string, conclusion = "success") => ({
@@ -103,5 +111,58 @@ describe("GitHub calls", () => {
       issueDate: "2026-11-26",
       conclusion: "success",
     });
+  });
+});
+
+describe("isCronRequest", () => {
+  const env = { CRON_SECRET: "a-long-enough-secret" };
+  it("accepts only the exact secret", () => {
+    expect(isCronRequest("Bearer a-long-enough-secret", env)).toBe(true);
+    expect(isCronRequest("Bearer wrong", env)).toBe(false);
+    expect(isCronRequest(null, env)).toBe(false);
+  });
+  it("refuses everything when no usable secret is set", () => {
+    expect(isCronRequest("Bearer undefined", {})).toBe(false);
+    expect(isCronRequest("Bearer ", { CRON_SECRET: "" })).toBe(false);
+    expect(isCronRequest("Bearer short", { CRON_SECRET: "short" })).toBe(false);
+  });
+});
+
+describe("startScheduledBuild", () => {
+  const wednesday = new Date("2026-12-09T10:20:00Z"); // builds for 2026-12-17
+  const github = (runs: object[]) => {
+    const posts: string[] = [];
+    const fetchImpl = (async (_url: unknown, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        posts.push(String(init.body));
+        return new Response(null, { status: 204 });
+      }
+      return Response.json({ workflow_runs: runs });
+    }) as typeof fetch;
+    return { posts, run: () => startScheduledBuild(wednesday, { GITHUB_DISPATCH_TOKEN: "t" }, fetchImpl) };
+  };
+  const run = (issue: string, status: string, conclusion: string | null) => ({
+    display_title: `Build ${issue}`,
+    status,
+    conclusion,
+  });
+
+  it("starts the next issue's build", async () => {
+    const g = github([run("2026-12-10", "completed", "success")]);
+    expect(await g.run()).toEqual({ issueDate: "2026-12-17", started: true });
+    expect(JSON.parse(g.posts[0]).inputs.issue_date).toBe("2026-12-17");
+  });
+  it("retries after a failed or cancelled run", async () => {
+    for (const conclusion of ["failure", "cancelled"]) {
+      const g = github([run("2026-12-17", "completed", conclusion)]);
+      expect((await g.run()).started).toBe(true);
+    }
+  });
+  it("does nothing while a run is going or after one worked", async () => {
+    const going = github([run("2026-12-17", "in_progress", null)]);
+    expect((await going.run()).reason).toBe("running");
+    const built = github([run("2026-12-17", "completed", "failure"), run("2026-12-17", "completed", "success")]);
+    expect((await built.run()).reason).toBe("built");
+    expect([...going.posts, ...built.posts]).toEqual([]);
   });
 });

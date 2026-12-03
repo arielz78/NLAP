@@ -26,7 +26,7 @@ const SESSION_SECONDS = 90 * 24 * 60 * 60;
 // The only paths a signed-out browser may reach. /login and its form's route must match exactly.
 // Everything in /_next/static/ is the build's own CSS and JavaScript, which hold no issue data:
 // the workspace reaches the browser only through the signed-in page and /api routes.
-const EXEMPT_PATHS = new Set(["/login", "/api/login"]);
+const EXEMPT_PATHS = new Set(["/login", "/api/login", "/api/cron/build-week"]);
 const EXEMPT_PREFIX = "/_next/static/";
 
 export function isExemptPath(pathname: string): boolean {

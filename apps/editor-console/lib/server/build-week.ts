@@ -173,3 +173,37 @@ export async function latestRun(
     url: run.html_url,
   };
 }
+
+/** True only for a call carrying CRON_SECRET; with no secret set (or a short one), every call is refused. */
+export function isCronRequest(
+  authorization: string | null,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  const secret = env.CRON_SECRET?.trim();
+  return !!secret && secret.length >= 10 && authorization === `Bearer ${secret}`;
+}
+
+/**
+ * The Wednesday build. Starts the next issue's build unless a run for that issue is going, or one
+ * already succeeded. A failed or cancelled run does not count, so the second call is the retry.
+ */
+export async function startScheduledBuild(
+  now: Date,
+  env: Record<string, string | undefined> = process.env,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ issueDate: string; started: boolean; reason?: string }> {
+  const issueDate = nextIssueDate(torontoDate(now));
+  const response = await fetchImpl(`${API}/runs?per_page=30&event=workflow_dispatch`, {
+    headers: headers(env, "The scheduled build"),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new BuildWeekError(`GitHub did not answer (HTTP ${response.status}).`);
+  const body = (await response.json()) as {
+    workflow_runs?: Array<{ display_title?: string; status: string; conclusion: string | null }>;
+  };
+  const own = (body.workflow_runs ?? []).filter((run) => run.display_title?.includes(issueDate));
+  if (own.some((run) => run.status !== "completed")) return { issueDate, started: false, reason: "running" };
+  if (own.some((run) => run.conclusion === "success")) return { issueDate, started: false, reason: "built" };
+  await startBuild(issueDate, env, fetchImpl);
+  return { issueDate, started: true };
+}

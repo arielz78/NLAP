@@ -204,6 +204,7 @@ describe("console login: the exemption list", () => {
     expect(isExemptPath("/login")).toBe(true);
     expect(isExemptPath("/api/login")).toBe(true);
     expect(isExemptPath("/_next/static/chunks/app.js")).toBe(true);
+    expect(isExemptPath("/api/cron/build-week")).toBe(true); // guarded by CRON_SECRET in the route
   });
 
   it("does not stretch to anything nearby", () => {
@@ -216,6 +217,9 @@ describe("console login: the exemption list", () => {
       "/api/login/extra",
       "/api/loginx",
       "/api/workspace",
+      "/api/cron",
+      "/api/cron/build-week/extra",
+      "/api/build-week",
       "/_next/static",
       "/_next/staticx/a.js",
       "/_next/image",
@@ -249,7 +253,7 @@ describe("console login: every route", () => {
       const path = `/${folder}`.replace(/\[[^\]]+\]/g, "20000000-0000-4000-8000-000000000001");
       return path;
     });
-  const apiRoutes = routes.filter((path) => path.startsWith("/api/") && path !== "/api/login");
+  const apiRoutes = routes.filter((path) => path.startsWith("/api/") && !["/api/login", "/api/cron/build-week"].includes(path));
   const pages = routes.filter((path) => !path.startsWith("/api/") && path !== "/login");
 
   it("found the routes it should be guarding", () => {
