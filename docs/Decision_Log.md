@@ -2606,6 +2606,9 @@ copy is how the drift happened. Live is what runs; the repo should be a faithful
 `$('…')` reference in code, which is parked as a separate, tested change. The connection's own export omits
 credential links, so the copy is taken with n8n's Download button, which keeps them.
 
+**Exception (2026-12-02):** Richmond Hill was edited in the repo first. Live n8n must import this file before the
+next export, or the export overwrites the fix (#172).
+
 ---
 
 ## 112. Confirm Runs the Write-Back on the Server; a Failed Run Resumes (2026-10-18)
@@ -2751,6 +2754,12 @@ public log carries summaries only. Files checked by hash (R7's step-4b answer ke
 NLAP-data with the laptop's CRLF bytes, because the runner's LF checkout fails the check. **Not decided:**
 porting R1 to Node; what a fresh slate does to an open editor draft (#168).
 
+**Amendment (2026-12-02): Vercel starts the Wednesday build, not GitHub's schedule.** Two calls, 10:00 and 11:00
+UTC (`apps/editor-console/vercel.json`). GitHub's schedule started 9 hours late on 11-25 and had not started by
+8:13 PM on 12-02. The second call retries a failed or cancelled build and does nothing if one is running or worked.
+**Why not keep both:** a late GitHub run would rebuild the issue. **Accepted risk:** Vercel may be late or miss a
+call, and no alert covers that. `CRON_SECRET` guards the path; its 10-character minimum is Ariel's call.
+
 ---
 
 ## 116. One Event per Same-Outing Group in a Section; the Ranker Marks, the Allocator Enforces (2026-11-04)
@@ -2833,3 +2842,6 @@ break does not train the reader to ignore the alert.
 **Not covered:** a source that is half-broken but not empty, and completeness against the site itself (a periodic
 by-hand spot audit; the editor's self-filled slots are a free recall signal). A flag does not turn the editor's
 build red.
+
+**Amendment (2026-12-02):** R1 skips Richmond Hill when its requests fail. The source is known-quiet while blocked
+(#172). Other sources still stop R1.

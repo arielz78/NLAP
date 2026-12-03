@@ -4,6 +4,10 @@ Short, public-facing summary of work per session. One entry per session,
 newest at the top. The candid internal journal lives in `Execution_Log.md`
 (private); this is the distilled, shareable version.
 
+## 2026-12-02
+- Kept the weekly build running when one event source blocks it, and rebuilt that source's reader after its feed disappeared.
+- Moved the weekly build timer to a new scheduler with a second try.
+
 ## 2026-11-28
 - Shipped the last step of the editor workflow: submitting a lineup in the console now writes the event copy to the editor's own style rules and produces a ready newsletter draft, with copy warnings and retry shown in the console. Demonstrated live with the editor.
 - Added a per-source health check after every weekly build that alerts when a source stops returning events; rule chosen from a backtest of six months of snapshots.

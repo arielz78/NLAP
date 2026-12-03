@@ -25,7 +25,9 @@ After every R8 session:
 
 ---
 
-## 0. Status (2026-11-28)
+## 0. Status (2026-12-02)
+
+**2026-12-02:** Dec 10 published without Richmond Hill (#172). Vercel timer deployed; first run due 12-09.
 
 **2026-11-28 — Confirm live; Stage B built.** The editor's Submit now starts a runner job: his submission (Neon) →
 blurbs to his copy rules → saved → a beehiiv draft duplicated from the last issue with its 15 event items replaced
