@@ -695,14 +695,27 @@
     },
     {
       "parameters": {
-        "url": "https://calendar.richmondhill.ca/default/Rss",
+        "jsCode": "// This month and next month, Toronto time: covers every issue window.\nconst [y,m]=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).split('-').map(Number);\nreturn [0,1].map(i=>{const d=new Date(Date.UTC(y,m-1+i,1));\n  return {json:{url:`https://calendar.richmondhill.ca/default/Month?StartDate=${String(d.getUTCMonth()+1).padStart(2,'0')}/01/${d.getUTCFullYear()}`}};});\n"
+      },
+      "id": "5047b5b5-881b-42bb-8def-30951ee39b2b",
+      "name": "RichmondHill Build Months1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1536,
+        3872
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
         "sendHeaders": true,
         "specifyHeaders": "json",
-        "jsonHeaders": "{\n  \"User-Agent\": \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36\",\n  \"Accept\": \"application/atom+xml,application/xml,text/html\"\n}",
+        "jsonHeaders": "{\n  \"User-Agent\": \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36\",\n  \"Accept\": \"text/html,application/xhtml+xml\"\n}",
         "options": {}
       },
       "id": "f93f56a2-1b55-4c1d-a680-5525de2f4235",
-      "name": "RichmondHill RSS Fetch1",
+      "name": "RichmondHill List Fetch1",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
@@ -712,10 +725,10 @@
     },
     {
       "parameters": {
-        "jsCode": "// richmondhill.ca municipal calendar (eSolutionsGroup), Atom feed /default/Rss (issue #78).\n// Feed gives title + date + detail URL (more complete than the Month-grid scrape, which\n// truncates busy days behind 'View More'). Civic governance events are dropped here at\n// ingestion (deterministic); fuzzier B2B/professional-dev is left for R2 classification.\nconst xmlData = ($input.first().json.data || '').toString();\nconst CIVIC = /Council|Committee|Advisory|Budget|Task Force|Adjustment|of the Whole|Heritage Richmond Hill|Audit Committee|Roadwatch|Public Meeting|Open House|Endowment|Precinct|Consolidation|Compliance|Master Plan/i;\nfunction decode(s){return (s||'').replace(/&amp;amp;/g,'&').replace(/&amp;/g,'&').replace(/&#39;|&apos;/g,\"'\").replace(/&quot;/g,'\"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').trim();}\nconst entries=[...xmlData.matchAll(/<entry>([\\s\\S]*?)<\\/entry>/g)].map(m=>m[1]);\nconst out=[]; const seen=new Set();\nfor(const e of entries){\n  const tm=e.match(/<title type=\"text\">([^<]*?)\\s*\\((\\d+)\\/(\\d+)\\/(\\d+)\\)<\\/title>/);\n  const lm=e.match(/href=\"(https:\\/\\/calendar\\.richmondhill\\.ca\\/default\\/Detail\\/[^\"]+)\"/);\n  if(!tm||!lm) continue;                 // need title+date AND a real detail URL (drops empty-Detail entries)\n  const title=decode(tm[1]);\n  if(!title || CIVIC.test(title)) continue;\n  const date=`${tm[4]}-${tm[2].padStart(2,'0')}-${tm[3].padStart(2,'0')}`;\n  const detailUrl=lm[1];\n  const sm=detailUrl.match(/Detail\\/\\d{4}-\\d{2}-\\d{2}-(\\d{4})-/);\n  const time=sm?`${sm[1].slice(0,2)}:${sm[1].slice(2)}`:'00:00';\n  const isoDate=`${date}T${time}:00`;\n  const key=`${title}|${date}`;\n  if(seen.has(key)) continue; seen.add(key);\n  out.push({json:{title,date,isoDate,detailUrl}});\n}\nreturn out;\n"
+        "jsCode": "// richmondhill.ca calendar, month pages. The Atom feed /default/Rss (issue #78) answers 404 since ~2026-12-02.\n// Civic governance events are dropped here at ingestion, as before.\nconst CIVIC = /Council|Committee|Advisory|Budget|Task Force|Adjustment|of the Whole|Heritage Richmond Hill|Audit Committee|Roadwatch|Public Meeting|Open House|Endowment|Precinct|Consolidation|Compliance|Master Plan/i;\nfunction decode(s){return (s||'').replace(/&amp;amp;/g,'&').replace(/&amp;/g,'&').replace(/&#39;|&apos;/g,\"'\").replace(/&quot;/g,'\"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&nbsp;/g,' ').replace(/\\s+/g,' ').trim();}\nconst out=[]; const seen=new Set(); \nfor(const pg of $input.all()){\n  const html=(pg.json.data||'').toString();\n  for(const m of html.matchAll(/<a\\b[^>]*href=\"(?:https:\\/\\/calendar\\.richmondhill\\.ca)?(\\/default\\/Detail\\/(\\d{4}-\\d{2}-\\d{2})-(\\d{2})(\\d{2})-[^\"]+)\"[^>]*>([\\s\\S]*?)<\\/a>/gi)){\n    const title=decode(m[5].replace(/<[^>]*>/g,''));\n    if(!title || CIVIC.test(title)) continue;\n    const key=`${title}|${m[2]}`;\n    if(seen.has(key)) continue; seen.add(key);\n    out.push({json:{title,date:m[2],isoDate:`${m[2]}T${m[3]}:${m[4]}:00`,detailUrl:'https://calendar.richmondhill.ca'+m[1]}});\n  }\n}\nreturn out;\n"
       },
       "id": "e47e9aae-7b56-403f-b52a-0d9c7b7e99c1",
-      "name": "RichmondHill Parse Feed1",
+      "name": "RichmondHill Parse List1",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -728,7 +741,7 @@
         "url": "={{ $json.detailUrl }}",
         "sendHeaders": true,
         "specifyHeaders": "json",
-        "jsonHeaders": "{\n  \"User-Agent\": \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36\",\n  \"Accept\": \"text/html,application/xhtml+xml\"\n}",
+        "jsonHeaders": "{\n  \"User-Agent\": \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36\",\n  \"Accept\": \"text/html,application/xhtml+xml\"\n}",
         "options": {}
       },
       "id": "02cf2dc6-d4e1-4938-b2e7-b9aaaf211885",
@@ -743,7 +756,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Correlate Parse Feed meta (by index) with the Detail Fetch HTML.\n// LocationName from the detail page's Google-Maps link; venue name only (split on ',' or '('),\n// matching the AllEvents convention. City is RH by definition (single municipality).\nconst SOURCE='RichmondHill', CITY='Richmond Hill';\nfunction decode(s){return (s||'').replace(/&amp;/g,'&').replace(/&#39;|&apos;/g,\"'\").replace(/&quot;/g,'\"').replace(/%2c/gi,',').trim();}\nconst meta=$('RichmondHill Parse Feed1').all();\nconst pages=$input.all();\nconst out=[];\nfor(let i=0;i<pages.length;i++){\n  const html=(pages[i].json.data||'').toString();\n  const m=meta[i].json;\n  let loc='';\n  const mm=html.match(/maps\\.google\\.com\\/\\?q=([^\"]+)/);\n  if(mm){ try{ loc=decode(decodeURIComponent(mm[1].replace(/\\+/g,' '))); }catch(_){ loc=''; } }\n  if(loc) loc=loc.split(/[,(]/)[0].trim();\n  out.push({json:{\n    title:m.title, event_name:m.title,\n    link:m.detailUrl, url:m.detailUrl,\n    isoDate:m.isoDate, start_date:m.isoDate, endDate:'',\n    locationName:loc, city:CITY, sourceCanonical:SOURCE,\n    DescriptionRaw:'',\n    _valid:!!(m.title && m.isoDate && m.detailUrl),\n  }});\n}\nreturn out;\n"
+        "jsCode": "// Correlate Parse List meta (by index) with the Detail Fetch HTML.\n// LocationName from the detail page's Location block (the Google-Maps link is gone since 2026-12); venue name only (split on ',' or '('),\n// matching the AllEvents convention. City is RH by definition (single municipality).\nconst SOURCE='RichmondHill', CITY='Richmond Hill';\nfunction decode(s){return (s||'').replace(/&amp;/g,'&').replace(/&#39;|&apos;/g,\"'\").replace(/&quot;/g,'\"').replace(/%2c/gi,',').trim();}\nconst meta=$('RichmondHill Parse List1').all();\nconst pages=$input.all();\nconst out=[];\nfor(let i=0;i<pages.length;i++){\n  const html=(pages[i].json.data||'').toString();\n  const m=meta[i].json;\n  let loc='';\n  const mm=html.match(/<h3>\\s*Location\\s*<\\/h3>\\s*<\\/div>\\s*<p>([\\s\\S]*?)<\\/p>/i);\n  if(mm) loc=decode(mm[1].replace(/<[^>]*>/g,' ').replace(/\\s+/g,' '));\n  if(loc) loc=loc.split(/[,(]/)[0].trim();\n  out.push({json:{\n    title:m.title, event_name:m.title,\n    link:m.detailUrl, url:m.detailUrl,\n    isoDate:m.isoDate, start_date:m.isoDate, endDate:'',\n    locationName:loc, city:CITY, sourceCanonical:SOURCE,\n    DescriptionRaw:'',\n    _valid:!!(m.title && m.isoDate && m.detailUrl),\n  }});\n}\nreturn out;\n"
       },
       "id": "d16e42f3-4b5c-4b90-8bcb-e02163d305f9",
       "name": "RichmondHill Normalize1",
@@ -1332,28 +1345,6 @@
         ]
       ]
     },
-    "RichmondHill RSS Fetch1": {
-      "main": [
-        [
-          {
-            "node": "RichmondHill Parse Feed1",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "RichmondHill Parse Feed1": {
-      "main": [
-        [
-          {
-            "node": "RichmondHill Detail Fetch1",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "RichmondHill Detail Fetch1": {
       "main": [
         [
@@ -1454,7 +1445,7 @@
             "index": 0
           },
           {
-            "node": "RichmondHill RSS Fetch1",
+            "node": "RichmondHill Build Months1",
             "type": "main",
             "index": 0
           },
@@ -1539,6 +1530,39 @@
           },
           {
             "node": "AllEvents API RHill1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RichmondHill Build Months1": {
+      "main": [
+        [
+          {
+            "node": "RichmondHill List Fetch1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RichmondHill List Fetch1": {
+      "main": [
+        [
+          {
+            "node": "RichmondHill Parse List1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RichmondHill Parse List1": {
+      "main": [
+        [
+          {
+            "node": "RichmondHill Detail Fetch1",
             "type": "main",
             "index": 0
           }
