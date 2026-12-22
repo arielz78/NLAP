@@ -83,6 +83,7 @@ Stable technical detail per live/ready source. This is build + maintenance refer
 - **`venue:[]` is empty by design** — every event is at the museum. Hardcode `locationName = "McMichael Canadian Art Collection"`.
 - ⚠️ **Entity-decode trap (Decision_Log §39):** REST returns raw HTML entities (`&#8217;`) + smart quotes that don't byte-match iCal-era stored titles → silent duplicate `UniqueEventID`s. Check existing Airtable values before choosing a decode target. **Same risk class applies to B4/B5 (both WordPress admin-ajax).**
 - ⚠️ Pagination 404 (2026-06-09) — resolve page count from `total_pages` at runtime, never hardcode.
+- ⚠️ 2026-12-22: Cloudflare 504 for ~8 h stopped R1 twice; both API nodes now skip on failure (`0d181b1`).
 - **Field audit ✅ complete (2026-07-03).** Full event keys: `id`, `title`, `description`, `excerpt`, `slug`, `url`, `start_date`/`end_date`(+`_details`/`utc_*` variants), `date`/`date_utc`, `all_day`, `timezone`/`timezone_abbr`, `venue` (empty array — confirmed, hardcode museum name stands), `organizer`, `categories[]` (full taxonomy objects incl. `count`), `tags` (empty), `cost`/`cost_details` (both empty — museum events are free or handled off-feed), `website` (empty), `image`, `is_virtual` (false), `custom_fields` (empty), `status`, `featured`, `sticky`, `global_id`. **Nothing new worth capturing** — `cost`/`website`/`tags`/`custom_fields` are all empty on every sampled event, confirming they're not a live signal for this source (not a probe miss).
 
 ### TRCA — Kortright (live — RSS)
