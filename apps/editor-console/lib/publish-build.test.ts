@@ -109,6 +109,13 @@ describe("publish-build: the bundle check", () => {
     expect(() => parseBundle(input)).toThrow(/bundleHash does not match/);
   });
 
+  it("accepts the label of an event that ran before", () => {
+    const labelled = bundle((draft) => {
+      draft.sections[0].selected[0].previousRun = { issueDate: "2026-12-31", sameDate: false };
+    });
+    expect(parseBundle(labelled).sections[0].selected[0].previousRun?.issueDate).toBe("2026-12-31");
+  });
+
   it("refuses a field the contract does not have", () => {
     const input = { ...bundle(), extra: true };
     expect(() => parseBundle(input)).toThrow(PublishRefusedError);

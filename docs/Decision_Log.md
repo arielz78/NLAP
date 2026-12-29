@@ -2676,7 +2676,7 @@ without a human check before the editor sees the slate:
 | Wrong real record (the reason describes a different event than the id points to) | **Fixed:** the pick is dropped |
 | Reason rejects its own pick ("not recommended", "do not use") | **Fixed:** the pick is dropped. The reason is the model's assessment; ranking it was the error |
 | Ignored guidance | **Prevented:** every guidance rule that can be stated as a check (venue, organizer, section, once-per-section) becomes a filter on the pool before the ranking call. Guidance that cannot be checked stays in the prompt |
-| Recent repeat | **Warned, never removed:** the console shows the date it last ran. The editor repeats events that performed well |
+| Recent repeat *(changed by §119)* | **Warned, never removed:** the console shows the date it last ran. The editor repeats events that performed well |
 
 A dropped pick is replaced by the section's next alternative that passes the same checks, and the build's
 receipt names each fix. If a section runs out of alternatives, the run stops as it does for thin supply.
@@ -2845,3 +2845,30 @@ build red.
 
 **Amendment (2026-12-02):** R1 skips Richmond Hill when its requests fail. The source is known-quiet while blocked
 (#172). Other sources still stop R1.
+
+---
+
+## 119. A Same-Date Repeat of the Last Issue Is Not Picked; a New Date Is Labelled (2026-12-28)
+
+**Decision:** the build reads the lineups submitted in the console and handles an event that already ran in two ways.
+Ariel's call. Replaces the "Recent repeat" row of §114.
+
+| Case | Handling |
+|---|---|
+| Same event, same date as in the previous issue | Never one of the five picks. Stays in the alternatives, labelled "In the Dec 31 issue"; the editor can swap it in |
+| Same event, new date | Can be picked, labelled "Last ran Dec 17" |
+
+"Same event" is the series rule already in use: the same title. URLs are not compared, because some sources give every
+event one address. A slot the editor filled himself counts his event, not the pick underneath.
+
+**Why the old guidance missed them:** it names the last two *published* issues, and the build runs before the previous
+issue is published. The console's label from §114 was never built.
+
+**Why this narrows §114:** the editor repeats events that performed well. That fits a new date. The same date in two
+issues in a row uses a slot on something readers were already told about.
+
+**Evidence:** replaying the saved rankings of the 7 hosted builds (11-26 to 01-07), the build had picked 15 same-date
+repeats. With the rule there are none, and every section still has 5 picks and 5 alternatives. No prompt change.
+
+**Limits:** it needs the previous lineup to be submitted before the build. When it is not, the run receipt and log carry
+a warning and nothing is removed. An unreachable database stops the build before the paid call.

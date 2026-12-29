@@ -1275,7 +1275,8 @@ svg {
   opacity: 0.5;
 }
 
-.self-filled-chip {
+.self-filled-chip,
+.previous-run-chip {
   padding: 0.2rem 0.45rem;
   border-radius: 999px;
   color: var(--amber);

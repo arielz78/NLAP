@@ -207,6 +207,7 @@ jobs:
           BEEHIIV_API_KEY: ${{ secrets.BEEHIIV_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           VOYAGE_API_KEY: ${{ secrets.VOYAGE_API_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}   # read-only here: submitted lineups for the repeat rule
         run: |
           set +e -uo pipefail   # bash -e would exit on runWeek's code before the summary is printed
           node scripts/issue-build/runWeek.js --issue "$ISSUE" > "$RUNNER_TEMP/runweek.log" 2>&1; code=$?
@@ -214,7 +215,7 @@ jobs:
           # Automatic-repair lines ("!!") name events, so only their count is printed (event rows stay out of
           # this public log, as in r1-host-test.yml); read them in the run folder in NLAP-data.
           summary() {
-            grep -E '^Stage [a-z0-9-]+ (failed|stopped): |^(Page text by method|Warning): ' "$RUNNER_TEMP/runweek.log" | cut -c1-400 || true
+            grep -E '^Stage [a-z0-9-]+ (failed|stopped): |^(Page text by method|Warning|Repeat check): ' "$RUNNER_TEMP/runweek.log" | cut -c1-400 || true
             sed -n '/^Week build for/,$p' "$RUNNER_TEMP/runweek.log" | grep -v '^  !! ' | cut -c1-300 || true
             echo "runWeek exit $code"
           }

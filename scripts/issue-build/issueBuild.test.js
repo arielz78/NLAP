@@ -560,4 +560,37 @@ test('thin supply exits non-zero (2); other failures exit 1; replay path loads n
   assert.match(text,/Same outing: 1 event.*f1 \(kept f0\)/s);
  });
 }
+// ---- Repeats of an earlier issue (Decision_Log §119). ----
+{
+ ISSUE = ISSUES[0];
+ const SAME = d.addDays(ISSUE,3), previous = d.addDays(ISSUE,-7), older = d.addDays(ISSUE,-14);
+ const lineup = (issue_date, ...events) => ({issue_date, events:events.map(([title,date])=>({section:'families',title,date}))});
+ const slate = lineups => d.buildSlate(week(), packetOf(fullRows()), fullPool(fullRows()), lineups);
+ const ids = (built,section=F) => built.result.picks.filter(p=>p.Section===section).map(p=>p.ItemID);
+ const label = (built,id) => built.displayed.events.find(e=>e.id===id)?.previous_run;
+
+ test('repeat: same event and date is never picked, the next event fills the slot, and it leads the alternatives with a label',()=>{
+  const built = slate([lineup(previous,[' F0 ',SAME])]);
+  assert.deepEqual(ids(built),['f1','f2','f3','f4','f5']);
+  assert.deepEqual(label(built,'f0'),{issue_date:previous,same_date:true});
+  assert.equal(built.alts[F][0].id,'f0'); assert.equal(built.alts[F][0].replaceable_slots.length,5);
+  assert.deepEqual(built.result.repeats_benched,[{section:F,id:'f0',issue_date:previous}]);
+ });
+ test('repeat: it stays out of every section, whichever section it ran in',()=>{
+  assert.ok(!ids(slate([lineup(previous,['c0',SAME])]),C).includes('c0'));
+ });
+ test('repeat: the same event on a new date can still be picked and names the latest issue it ran in',()=>{
+  const built = slate([lineup(older,['f0',d.addDays(ISSUE,-12)]),lineup(previous,['f0',d.addDays(ISSUE,-4)])]);
+  assert.ok(ids(built).includes('f0')); assert.deepEqual(label(built,'f0'),{issue_date:previous,same_date:false});
+  assert.deepEqual(built.result.repeats_benched,[]);
+ });
+ test('repeat: no earlier lineup gives the same slate as before, with no labels',()=>{
+  assert.deepEqual(ids(slate([])),['f0','f1','f2','f3','f4']);
+  assert.ok(slate([]).displayed.events.every(e=>!('previous_run' in e)));
+ });
+ test('repeat: two events that share only a URL are not the same event',()=>{
+  const rows=[candidate('a','A','Yoga',SAME,'https://x.test/events'),candidate('b','B','Chess',SAME,'https://x.test/events')];
+  assert.deepEqual([...d.previousRuns(rows,[lineup(previous,['Yoga',SAME])]).keys()],['a']);
+ });
+}
 console.log(cases+' acceptance cases passed.');

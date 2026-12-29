@@ -133,6 +133,12 @@ function buildBundle({manifest,week,preparation,packet,ranked,allocation,display
     for(const a of alternativeRows)if(!Array.isArray(a?.replaceable_slots))problems.push('Missing replaceable_slots for alternative '+a?.id+' in '+label);
     // Only selection of already-rendered rows; this does not produce or reinterpret assessments.
     const shown=alternativeRows.filter(a=>a?.replaceable_slots?.length).slice(0,DISPLAYED_ALTERNATIVES);
+    // The producer's label for an event that already ran (Decision_Log §119); absent when it has not.
+    const previousRun=itemId=>{
+      const run=shownById.get(itemId)?.previous_run;if(run===undefined)return {};
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(run?.issue_date)||typeof run.same_date!=='boolean')problems.push('Invalid previous_run in displayed_events.json event '+itemId);
+      return {previousRun:{issueDate:run?.issue_date,sameDate:run?.same_date}};
+    };
     const item=itemId=>{
       const c=byId.get(itemId),f=c?.snapshot_fields;
       if(!c)problems.push('Candidate '+itemId+' missing from ranking_packet.json');
@@ -151,7 +157,7 @@ function buildBundle({manifest,week,preparation,packet,ranked,allocation,display
         city:text(f?.City,'city',at+'.snapshot_fields.City'),
         description:describe(itemId,f?.DescriptionRaw),
         sourceLabel:text(f?.Source,'sourceLabel',at+'.snapshot_fields.Source'),
-        sourceUrl:text(f?.URL,'sourceUrl',at+'.snapshot_fields.URL'),classification};
+        sourceUrl:text(f?.URL,'sourceUrl',at+'.snapshot_fields.URL'),classification,...previousRun(itemId)};
     };
     const selected=selectedRows.map(p=>{
       if(p.IssueDate!==issueDate)problems.push('Pick '+p.ItemID+' IssueDate does not match '+issueDate);

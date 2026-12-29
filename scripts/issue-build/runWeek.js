@@ -4,11 +4,11 @@
 // It never runs `signoff`: a person reviews the slate. Use: node scripts/issue-build/runWeek.js --issue YYYY-MM-DD
 'use strict';
 const fs=require('node:fs'), path=require('node:path'), child=require('node:child_process');
-const {addDays,HUMAN_REVIEW}=require('./issueBuild.js');
+const {addDays,HUMAN_REVIEW,LINEUPS}=require('./issueBuild.js');
 const ROOT=path.resolve(__dirname,'../..');
 const OUT_ROOT='data/tracking/issue_build', R7_ROOT='data/tracking/r7_live_runner', SNAPSHOTS='data/tracking/snapshots', HISTORY='data/beehiiv/issue_history.json';
 const PRODUCER='scripts/issue-build/issueBuild.js', LIVE_RUNNER='models/sectioning/live_runner.py';
-const STAGES=['snapshot','r1-freshness','history','r7-score','prepare','call','finalize'];
+const STAGES=['snapshot','r1-freshness','history','r7-score','prepare','lineups','call','finalize'];
 // R1 runs in n8n behind a manual trigger and nothing in this repo can start it, so this command only checks
 // that it ran: the newest candidate in the snapshot must have been created within this many hours of the capture.
 const R1_MAX_AGE_HOURS=24;
@@ -129,7 +129,17 @@ const RUNNERS={
     stop(c.prepared(),'issueBuild.js prepare exited 0 but no run folder for '+c.issue+' on snapshot '+c.stamp+' holds a request_manifest.json');
     return ran(c.prepared()+'/request_manifest.json');
   },
-  // Stage 6: producer `call`, the one paid model call. A recorded response or attempt is never called again.
+  // Stage 6: the lineups already submitted in the console, for the repeat rule (Decision_Log §119). Before the paid
+  // call, so an unreachable database stops the week before anything is spent on it.
+  lineups(c,deps){
+    const file=c.prepared()+'/'+LINEUPS;
+    if(c.has(file))return skipped(file);
+    if(c.has(c.prepared()+'/run_manifest.json'))return skipped('this run is already finalized');
+    const r=node(deps,c,['scripts/issue-build/fetchSubmittedLineups.js','--issue',c.issue,'--out',file]);
+    stop(r.status===0&&c.has(file),'fetchSubmittedLineups.js exited '+r.status+(r.status===0?' but wrote no '+file:''));
+    return ran(file);
+  },
+  // Stage 7: producer `call`, the one paid model call. A recorded response or attempt is never called again.
   call(c,deps){
     const dir=c.prepared();
     if(c.has(dir+'/response.json'))return skipped(dir+'/response.json (paid model call not repeated)');
@@ -138,7 +148,7 @@ const RUNNERS={
     stop(r.status===0&&c.has(dir+'/response.json'),'issueBuild.js call exited '+r.status+(r.status===0?' but saved no response.json':''));
     return ran(dir+'/response.json');
   },
-  // Stage 7: producer `finalize`: repair, validate, allocate, render. Ends at the preview or at the validation stop.
+  // Stage 8: producer `finalize`: repair, validate, allocate, render. Ends at the preview or at the validation stop.
   finalize(c,deps){
     const dir=c.prepared(), preview=dir+'/editor_preview.html';
     if(c.has(dir+'/run_manifest.json')&&c.has(preview))return skipped(preview);

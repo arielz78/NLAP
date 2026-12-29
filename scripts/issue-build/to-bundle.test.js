@@ -213,6 +213,15 @@ test('require() is silent and performs no file writes or network calls',()=>{
   assert.equal(out.status,0);assert.equal(out.stdout,'');assert.equal(out.stderr,'');
 });
 
+test('an event that ran before carries its label; the rest carry none; a malformed label is refused',()=>{
+  const run=memoryRun(),id=run.input.allocation.picks[0].ItemID;
+  shown(run.input,id).previous_run={issue_date:'2026-10-08',same_date:false};
+  const selected=d.buildBundle(run.input).sections.flatMap(s=>s.selected);
+  assert.deepEqual(selected.find(c=>c.id===id).previousRun,{issueDate:'2026-10-08',sameDate:false});
+  assert.equal(selected.filter(c=>'previousRun' in c).length,1);
+  shown(run.input,id).previous_run={issue_date:'October 8',same_date:false};
+  assert.throws(()=>d.buildBundle(run.input),/Invalid previous_run/);
+});
 test('serialized output satisfies the actual IssueBuild TypeScript interface under strict checking',t=>{
   let ts;
   try{ts=require('../../apps/editor-console/node_modules/typescript');}
@@ -222,7 +231,8 @@ test('serialized output satisfies the actual IssueBuild TypeScript interface und
   const source="import type { IssueBuild } from '../../apps/editor-console/lib/contracts';\n"+
     'const bundle = '+JSON.stringify(bundle,null,2)+' satisfies IssueBuild;\n';
   const options={strict:true,noEmit:true,skipLibCheck:true,types:[],target:ts.ScriptTarget.ES2022,
-    module:ts.ModuleKind.CommonJS,moduleResolution:ts.ModuleResolutionKind.Node10,ignoreDeprecations:'6.0'};
+    module:ts.ModuleKind.CommonJS,moduleResolution:ts.ModuleResolutionKind.Node10,ignoreDeprecations:'6.0',
+    paths:{'@/*':[path.resolve(__dirname,'../../apps/editor-console/*')]}};   // the console's own import alias
   const host=ts.createCompilerHost(options),original=host.getSourceFile.bind(host);
   host.getSourceFile=(name,languageVersion,onError,shouldCreateNewSourceFile)=>path.resolve(name)===file?
     ts.createSourceFile(file,source,languageVersion,true):original(name,languageVersion,onError,shouldCreateNewSourceFile);

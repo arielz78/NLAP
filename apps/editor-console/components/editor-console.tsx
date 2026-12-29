@@ -23,7 +23,7 @@ import {
 import { assessReplacement } from "@/lib/replacement-rules";
 import { formatSchedule } from "@/lib/format-schedule";
 import { BuildWeekButton } from "@/components/build-week-button";
-import { WeekSwitcher } from "@/components/week-switcher";
+import { weekDay, WeekSwitcher } from "@/components/week-switcher";
 import type { Week } from "@/lib/weeks";
 import { ConfirmStatusPanel } from "@/components/confirm-status";
 
@@ -217,6 +217,17 @@ function SelfFillForm({
   );
 }
 
+/** Marks an event that already ran: the same date again, or a new date of something repeated. */
+function PreviousRunChip({ candidate }: { candidate: Candidate }) {
+  const run = candidate.previousRun;
+  if (!run) return null;
+  return (
+    <span className="previous-run-chip">
+      {run.sameDate ? `In the ${weekDay(run.issueDate)} issue` : `Last ran ${weekDay(run.issueDate)}`}
+    </span>
+  );
+}
+
 function SelectedCard({
   candidate,
   position,
@@ -264,6 +275,7 @@ function SelectedCard({
       <div className="selected-card-body">
         <div className="card-kicker">
           <span>{formatSchedule(candidate.startsAt)}</span>
+          <PreviousRunChip candidate={candidate} />
           {changed && !selfFilled && <span className="changed-chip">Changed</span>}
           {selfFilled && <span className="self-filled-chip">Filling this myself</span>}
         </div>
@@ -339,6 +351,7 @@ function AlternativeCard({
     <article className={`alternative-card ${unavailable ? "unavailable" : ""}`}>
       <div className="alternative-heading">
         <AssessmentBadge assessment={assessment} />
+        <PreviousRunChip candidate={candidate} />
         <span>{formatSchedule(candidate.startsAt)}</span>
       </div>
       <h3>{candidate.title}</h3>

@@ -45,8 +45,9 @@ node scripts/issue-build/runWeek.js --issue 2026-10-22
 | 3 | `history` | `scripts/fetchBeehiivHistory.js` | the history already runs through the previous issue |
 | 4 | `r7-score` | `models/sectioning/live_runner.py`, once, with its paid embedding calls | `scored_survivors.jsonl` exists |
 | 5 | `prepare` | `issueBuild.js prepare --fetch-pages` | the run folder holds a request |
-| 6 | `call` | `issueBuild.js call` (the paid model call) | the run folder holds a response |
-| 7 | `finalize` | `issueBuild.js finalize` | the preview is rendered |
+| 6 | `lineups` | `fetchSubmittedLineups.js` (read-only, console database): earlier submitted lineups, for the repeat rule (Decision_Log §119) | the run folder holds `submitted_lineups.json` |
+| 7 | `call` | `issueBuild.js call` (the paid model call) | the run folder holds a response |
+| 8 | `finalize` | `issueBuild.js finalize` | the preview is rendered |
 
 It stops at the first failing stage, names it, and leaves earlier outputs in place; rerunning the same
 command resumes there. A paid call whose output is on disk is never repeated, and a run folder that

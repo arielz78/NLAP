@@ -8,7 +8,7 @@ const w = require('./runWeek.js');
 const {addDays} = require('./issueBuild.js');
 const REPO = path.resolve(__dirname,'../..'), TMP = path.join(REPO,'data/tracking');
 const ISSUE = '2026-10-15', NOW = Date.parse('2026-10-11T16:00:00Z'), HOUR = 3600000;
-const ALL = ['snapshot','history','r7-score','prepare','call','finalize'];   // r1-freshness runs no command
+const ALL = ['snapshot','history','r7-score','prepare','lineups','call','finalize'];   // r1-freshness runs no command
 const PAID = ['r7-score','call'];
 let cases = 0;
 const roots = [];
@@ -32,7 +32,7 @@ function world(over={}) {
   s.exec = (cmd,args,o) => {
     const script = args.find(a=>/\.(js|py)$/.test(a)), sub = args[args.indexOf(script)+1];
     const stage = /snapshotCandidates/.test(script)?'snapshot':/fetchBeehiivHistory/.test(script)?'history'
-      :/live_runner/.test(script)?'r7-score':sub;
+      :/live_runner/.test(script)?'r7-score':/fetchSubmittedLineups/.test(script)?'lineups':sub;
     s.calls.push({stage,cmd,args,cwd:o.cwd});
     if (s.failAt===stage) {s.atFailure=tree(root); return {status:1,stderr:'stub failure'};}
     if (stage==='snapshot') s.snapshot(s.stamps.shift());
@@ -49,6 +49,7 @@ function world(over={}) {
       const dir = 'data/tracking/issue_build/'+(args.includes('--version')?arg(args,'--version'):s.version)+'_'+ISSUE+'_snapshot_'+arg(args,'--r7-dir').slice(-15);
       put(dir+'/request.json',{}); put(dir+'/request_manifest.json',{});
     }
+    else if (stage==='lineups') put(arg(args,'--out'),{lineups:[]});
     else if (stage==='call') {const dir=arg(args,'--run-dir'); put(dir+'/attempt.json',{}); put(dir+'/response.json',{});}
     else if (stage==='finalize') {
       const dir = arg(args,'--run-dir');
@@ -117,12 +118,12 @@ test('the summary lists every stage as ran, skipped, failed or not reached',()=>
   const text=s.lines.join('\n');
   for (const stage of w.STAGES) assert.match(text,new RegExp('\\n  '+stage+'\\s+([\\d.]+ s\\s+)?(ran|skipped|failed|not reached)'));
   assert.match(text,/FAILED at r7-score\./);
-  assert.deepEqual(r.results.map(x=>x.status),['ran','ran','ran','failed','not reached','not reached','not reached']);
+  assert.deepEqual(r.results.map(x=>x.status),['ran','ran','ran','failed','not reached','not reached','not reached','not reached']);
 });
 test('the summary times every stage that started, and the total',()=>{
   const s=world({failAt:'r7-score'}); let t=0; s.clock=()=>(t+=1500);   // each clock read advances 1.5 s
   const r=s.run(), text=s.lines.join('\n');
-  assert.deepEqual(r.results.map(x=>x.seconds),[1.5,1.5,1.5,1.5,undefined,undefined,undefined]);
+  assert.deepEqual(r.results.map(x=>x.seconds),[1.5,1.5,1.5,1.5,undefined,undefined,undefined,undefined]);
   assert.match(text,/\n  snapshot\s+1\.5 s\s+ran/); assert.match(text,/\(6\.0 s\):/);
   assert.match(text,/\n  prepare\s+not reached/);
 });
@@ -211,7 +212,7 @@ test('a snapshot taken earlier today is reused; an older one is not',()=>{
 test('an existing R7 folder pins the week to its snapshot even when a newer snapshot exists',()=>{
   const s=world(); s.failAt='prepare'; s.run(); s.failAt=null;
   s.snapshot('2026-10-11_1500'); const r=s.run();
-  assert.equal(r.stamp,'2026-10-11_1129'); assert.deepEqual(s.stages(),['prepare','call','finalize']);
+  assert.equal(r.stamp,'2026-10-11_1129'); assert.deepEqual(s.stages(),['prepare','lineups','call','finalize']);
 });
 test('--snapshot picks an existing snapshot and refuses one that is not on disk',()=>{
   const s=world(); s.snapshot('2026-10-10_0800',1,32);
@@ -224,7 +225,7 @@ test('two run folders for one date need --version; a new --version builds a thir
   assert.equal(r.failed,'history'); assert.match(s.errors.join('\n'),/Several run folders.*v6_.*v6b_.*--version/); assert.deepEqual(s.calls,[]);
   assert.equal(s.run({version:'v6'}).code,0); assert.deepEqual(s.calls,[]);
   const third=s.run({version:'v6c'});
-  assert.equal(third.code,0); assert.deepEqual(s.stages(),['prepare','call','finalize']); assert.ok(s.calls[0].args.includes('v6c'));
+  assert.equal(third.code,0); assert.deepEqual(s.stages(),['prepare','lineups','call','finalize']); assert.ok(s.calls[0].args.includes('v6c'));
   const after=tree(s.root); for (const [file,state] of Object.entries(before)) assert.equal(after[file],state);
 });
 

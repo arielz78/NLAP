@@ -17,6 +17,7 @@ const EXAMPLES={prompt:'ranking_prompt.template.example.txt',rules:'editor_rules
 const CODE=['issueBuild.js','repair.js','prepare_inputs.py',...Object.values(TEMPLATES)];
 // Thin-supply floors. PICKS and ALTERNATIVES are the two checks the per-run finalize already made
 // (5 filled slots and 5 replaceable alternatives per section); the pool floor is only their arithmetic.
+const LINEUPS='submitted_lineups.json';
 const PICKS=5, ALTERNATIVES=5, POOL_FLOOR=PICKS*SECTIONS.length;
 const HUMAN_REVIEW='HUMAN REVIEW REQUIRED: a person must review this slate before it is sent to the editor.';
 class ThinSupplyError extends Error{constructor(message,detail){super(message);this.name='ThinSupplyError';this.detail=detail;}}
@@ -158,7 +159,25 @@ function outingGroups(ordered){
   for(const o of ordered)if(o.same_outing_as&&parent.has(o.same_outing_as))parent.set(root(o.id),root(o.same_outing_as));
   return (a,b)=>parent.has(a)&&parent.has(b)&&root(a)===root(b);
 }
-function allocate(issue,candidates,ranked,originalLocks=[]) {
+// Repeat rule (Ariel, 2026-12-28, Decision_Log §119). Same event, same date as in the previous issue: never one of
+// the five picks, still offered as an alternative. Same event on a new date: may be picked. Both carry the issue it
+// last ran in, for the console's label. Same event = same series title, the rule seriesId() already uses; URLs are
+// not compared, because some sources give every event one address.
+// Windows are ten days, so only the issue a week earlier can hold the same date.
+function previousRuns(candidates,lineups){
+  const runs=new Map(),newestFirst=[...lineups].sort((a,b)=>b.issue_date.localeCompare(a.issue_date));
+  for(const c of candidates){
+    const title=normTitle(c.snapshot_fields['Event Title']),date=String(c.snapshot_fields['Start Date']||'').slice(0,10);
+    if(!title)continue;
+    const ran=newestFirst.flatMap(l=>l.events.filter(e=>normTitle(e.title)===title).map(e=>({issue_date:l.issue_date,date:e.date})));
+    if(!ran.length)continue;
+    const same=ran.find(r=>r.date===date);
+    runs.set(c.record_id,{issue_date:(same||ran[0]).issue_date,same_date:Boolean(same)});
+  }
+  return runs;
+}
+const NO_RUNS=new Map();
+function allocate(issue,candidates,ranked,originalLocks=[],runs=NO_RUNS) {
   const byId=new Map(candidates.map(c=>[c.record_id,c]));
   for(const l of originalLocks)assert(byId.has(l.ItemID),'Lock candidate absent from demo input');
   const locks=originalLocks.map(x=>({...x})),trace=[];
@@ -166,6 +185,7 @@ function allocate(issue,candidates,ranked,originalLocks=[]) {
   const sameOuting=new Map(ranked.sections.map(s=>[s.section,outingGroups(s.ordered)]));
   // Sections fill best rank first, so the event that stays is the highest-ranked one able to run.
   const options=section=>(rankedBySection.get(section)||[]).map((offer,i)=>({offer,rank:i+1,c:byId.get(offer.id)}))
+    .filter(x=>!runs.get(x.offer.id)?.same_date)
     .filter(x=>x.c&&!locks.some(l=>sameOpportunity(x.c,byId.get(l.ItemID))))
     .filter(x=>!locks.some(l=>l.Section===section&&sameOuting.get(section)(x.offer.id,l.ItemID)))
     .map(x=>({...x,assignment:accepted(issue,x.c,section,x.rank,candidates,locks)})).filter(x=>x.assignment);
@@ -186,13 +206,15 @@ function allocate(issue,candidates,ranked,originalLocks=[]) {
   const shortfalls=Object.fromEntries(SECTIONS.map(s=>[s,PICKS-picks.filter(p=>p.Section===s&&p.IssueDate===issue).length]));
   const same_outing_held=ranked.sections.flatMap(s=>{
     const same=sameOuting.get(s.section),inSection=picks.filter(p=>p.Section===s.section);
-    return s.ordered.filter(o=>!picks.some(p=>p.ItemID===o.id)).flatMap(o=>{
+    return s.ordered.filter(o=>!picks.some(p=>p.ItemID===o.id)&&!runs.get(o.id)?.same_date).flatMap(o=>{
       const kept=inSection.find(p=>same(o.id,p.ItemID));
       // An event that could not have run anyway (outside the window, say) was not moved by this rule.
       return kept&&accepted(issue,byId.get(o.id),s.section,1,candidates,[])?[{section:s.section,id:o.id,kept:kept.ItemID}]:[];
     });
   });
-  return {picks,trace,shortfalls,same_outing_held};
+  const repeats_benched=ranked.sections.flatMap(s=>s.ordered.filter(o=>runs.get(o.id)?.same_date)
+    .map(o=>({section:s.section,id:o.id,issue_date:runs.get(o.id).issue_date})));
+  return {picks,trace,shortfalls,same_outing_held,repeats_benched};
 }
 function alternatives(issue,candidates,ranked,picks) {
   const byId=new Map(candidates.map(c=>[c.record_id,c]));
@@ -474,7 +496,7 @@ function seriesId(c){return normTitle(c.snapshot_fields['Event Title'])||'id:'+c
 // tells the snapshot's own text ('source') from the sentence built above ('fallback').
 // classification (Ariel, 2026-10-13): every event shown here was placed in a section by the ranker, so each
 // is 'classified'. 'unclassified' is for an event that reached the console without going through the ranker.
-function displayedEvents(issue,packet,result,alts){
+function displayedEvents(issue,packet,result,alts,runs=NO_RUNS){
   const byId=new Map(packet.candidates.map(c=>[c.record_id,c]));
   const ids=[...new Set([...result.picks.map(p=>p.ItemID),
     ...SECTIONS.flatMap(s=>(alts[s]||[]).filter(a=>a.replaceable_slots.length).slice(0,ALTERNATIVES).map(a=>a.id))])].sort();
@@ -483,7 +505,7 @@ function displayedEvents(issue,packet,result,alts){
     events:ids.map(id=>{
       const c=byId.get(id);assert(c,'Displayed event '+id+' is not in the ranking packet');
       const raw=c.snapshot_fields.DescriptionRaw,fromSource=typeof raw==='string'&&raw.trim().length>0;
-      return {id,series_id:seriesId(c),classification:'classified',
+      return {id,series_id:seriesId(c),classification:'classified',...(runs.has(id)?{previous_run:runs.get(id)}:{}),
         description:fromSource?raw:fallbackDescription(c.snapshot_fields),description_source:fromSource?'source':'fallback'};
     })};
 }
@@ -499,16 +521,19 @@ function nextBuildVersion(issue,manifests){
   return Math.max(same.length,...same.map(m=>m.build_version).filter(v=>Number.isSafeInteger(v)&&v>0))+1;
 }
 // Pure: a repaired ranking in, a checked slate and its preview out. Throws ThinSupplyError before anything is rendered.
-function buildSlate(week,packet,ranking){
+function buildSlate(week,packet,ranking,lineups=[]){
+  const runs=previousRuns(packet.candidates,lineups);
   const ranked=validateRanking(ranking,packet.candidates,packet.history);
-  const result=allocate(week.issue,packet.candidates,ranked),alts=alternatives(week.issue,packet.candidates,ranked,result.picks);
+  const result=allocate(week.issue,packet.candidates,ranked,[],runs),alts=alternatives(week.issue,packet.candidates,ranked,result.picks);
   const {supply,problems}=supplyProblems(result,alts),byId=new Map(packet.candidates.map(c=>[c.record_id,c]));
   const checks={unique_ids:new Set(result.picks.map(p=>p.ItemID)).size===result.picks.length,
     filled_sections:Object.values(result.shortfalls).every(n=>n===0),alternatives:SECTIONS.every(s=>supply[s].replaceable_alternatives>=ALTERNATIVES),
+    no_same_date_repeats:!result.picks.some(p=>runs.get(p.ItemID)?.same_date),
     no_form_urls:!ranked.sections.some(s=>s.ordered.some(o=>isFormUrl(byId.get(o.id).snapshot_fields.URL)))};
   if(problems.length)throw new ThinSupplyError('Thin supply: '+problems.join('; ')+'. No editor preview was rendered; inspect allocation.json.',{ranked,result,alts,checks,supply});
+  assert(checks.no_same_date_repeats,'A same-date repeat of the previous issue was picked (Decision_Log §119)');
   assert(checks.unique_ids,'A record was allocated twice');assert(checks.no_form_urls,'Form-linked record in the ranked pool (Decision_Log §101)');
-  return {ranked,result,alts,checks,supply,displayed:displayedEvents(week.issue,packet,result,alts),output:render(week,packet,ranked,result,alts)};
+  return {ranked,result,alts,checks,supply,displayed:displayedEvents(week.issue,packet,result,alts,runs),output:render(week,packet,ranked,result,alts)};
 }
 function receiptText(week,manifest){
   const held=manifest.same_outing_held||[],r=manifest.repair_receipt,line=c=>'  - '+[c.defect,c.type||c.op,c.title||c.record_id||c.id||c.section,c.effect||c.action].filter(Boolean).join(' · ');
@@ -524,7 +549,9 @@ function receiptText(week,manifest){
     '- Repairs to the model response: '+r.automatic.length+' automatic, '+r.hand_corrections.length+' from the corrections file',
     ...r.automatic.map(line),...r.hand_corrections.map(line),
     '- Same outing: '+held.length+' event(s) moved to the bench',
-    ...held.map(h=>'  - '+h.section+': '+(h.title||h.id)+' (kept '+(h.kept_title||h.kept)+')'),''].join('\n');
+    ...held.map(h=>'  - '+h.section+': '+(h.title||h.id)+' (kept '+(h.kept_title||h.kept)+')'),
+    ...(manifest.repeat_check?['- Repeats: '+manifest.repeat_check+'; '+manifest.repeats_benched.length+' ranked row(s) kept out of the picks',
+      ...manifest.repeats_benched.map(r=>'  - '+r.section+': '+r.title+' (in the '+r.issue_date+' issue, same date)')]:[]),''].join('\n');
 }
 function finalize(dir,opts={}){
   assert(has(dir,'week.json')&&has(dir,'request_manifest.json'),'No prepared request in '+rel(dir)+'; run prepare first');
@@ -548,8 +575,12 @@ function finalize(dir,opts={}){
   const {ranking,receipt}=repair(parseResponse(body),{responseSha:sha(raw),formExcluded:formLinked(d),corrections,
     correctionsSource:corrections?(opts.corrections?rel(opts.corrections):rel(path.join(dir,'corrections.json'))):null,knownIds:packet.candidates.map(c=>c.record_id),
     records:packet.candidates,historyRefs:packet.history.map(h=>h.ref)});
+  const lineupFile=has(dir,LINEUPS)?read(dir,LINEUPS):null,previousIssue=addDays(week.issue,-7);
+  assert(!lineupFile||lineupFile.issue_date===week.issue,LINEUPS+' was read for another issue');
+  const repeatCheck=!lineupFile?'not run: '+LINEUPS+' is missing'
+    :lineupFile.lineups.some(l=>l.issue_date===previousIssue)?'checked against the '+previousIssue+' lineup':'WARNING: no '+previousIssue+' lineup has been submitted, so same-date repeats could not be found';
   let built;
-  try{built=buildSlate(week,packet,ranking);}
+  try{built=buildSlate(week,packet,ranking,lineupFile?.lineups);}
   catch(e){
     if(!(e instanceof ThinSupplyError))throw new Error('Model response failed validation after repair: '+e.message+'. Nothing was rendered. Record the hand repair in '+rel(path.join(dir,'corrections.json'))+' (README, "Corrections file") and rerun finalize.');
     save(dir,'ranked_pool.json',e.detail.ranked);save(dir,'allocation.json',{...e.detail.result,alternatives:e.detail.alts});save(dir,'validation.json',{...e.detail.checks,supply:e.detail.supply});
@@ -567,6 +598,8 @@ function finalize(dir,opts={}){
     prompt_template_sha256:m.prompt_template_sha256,editor_rules_template_sha256:m.editor_rules_template_sha256,guidance_sha256:m.guidance_sha256,prompt_rendered_sha256:m.prompt_rendered_sha256,
     human_review:{required:true,statement:HUMAN_REVIEW,reviewed_by:null,reviewed_at:null,recorded_in:'human_review.json (signoff command) or the line in RECEIPT.md'},
     same_outing_held:result.same_outing_held.map(h=>({...h,title:titleOf(h.id),kept_title:titleOf(h.kept)})),
+    repeat_check:repeatCheck,repeats_benched:result.repeats_benched.map(r=>({...r,title:titleOf(r.id)})),
+    submitted_lineups_sha256:lineupFile?sha(fs.readFileSync(path.join(dir,LINEUPS))):null,
     repair_receipt:receipt,form_url_exclusions:m.form_url_exclusions,shortlist_form_url_matches:m.shortlist_form_url_matches,page_evidence:m.page_evidence,
     request_key:m.request_key,request_code_sha256:m.code_sha256,render_code_sha256:codeIdentity(),
     allocator_sha256:sha(fs.readFileSync(path.join(ROOT,'scripts/buildIssues.js'))),response_sha256:sha(raw),
@@ -575,6 +608,7 @@ function finalize(dir,opts={}){
     projection:'Local Approved eligibility only; originals stay New/Approved. No Airtable mutation. Shared candidates retained until allocator-backed scarcity resolution.',
     architecture:'Provisional demo adapter; production buildIssues.js unchanged. Not a production cutover.'};
   save(dir,'run_manifest.json',manifest);save(dir,'RECEIPT.md',receiptText(week,manifest));
+  console.log('Repeat check: '+repeatCheck+'; '+result.repeats_benched.length+' ranked row(s) kept out of the picks.');
   console.log('Repairs: '+receipt.automatic.length+' automatic, '+receipt.hand_corrections.length+' from corrections file.');
   console.log('Editor preview created: '+path.join(dir,'editor_preview.html'));
   console.log(HUMAN_REVIEW+' See '+rel(path.join(dir,'RECEIPT.md')));
@@ -628,6 +662,6 @@ function main(argv){
     throw new Error(USAGE);
   });
 }
-module.exports={SECTIONS,PICKS,ALTERNATIVES,POOL_FLOOR,HUMAN_REVIEW,ThinSupplyError,urlKey,sameOpportunity,historyFor,requestKey,validateRanking,allocate,alternatives,
+module.exports={SECTIONS,PICKS,ALTERNATIVES,POOL_FLOOR,HUMAN_REVIEW,ThinSupplyError,urlKey,sameOpportunity,historyFor,requestKey,validateRanking,previousRuns,LINEUPS,allocate,alternatives,
   shortlist,fetchPages,formLinked,assertPoolSupply,supplyProblems,buildSlate,finalize,fallbackDescription,seriesId,displayedEvents,finishedManifests,nextBuildVersion,weekContext,recentIssues,windowLabel,fill,templateValues,addDays,receiptText,parseArgs,runGuarded,TEMPLATES,EXAMPLES};
 if(require.main===module)main(process.argv.slice(2));

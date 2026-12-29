@@ -21,6 +21,8 @@ export interface Candidate {
   sourceLabel: string;
   sourceUrl: string;
   classification: "classified" | "unclassified";
+  /** The latest earlier issue this event ran in (Decision_Log §119). Absent when it has not run. */
+  previousRun?: { issueDate: string; /** It ran for this same event date. */ sameDate: boolean };
 }
 
 export interface ReplacementAssessment {

@@ -37,6 +37,9 @@ const candidateSchema = z.strictObject({
   sourceUrl: z.string().url(),
   // "unclassified" is a legal contract value and is refused here on purpose.
   classification: z.literal("classified"),
+  previousRun: z
+    .strictObject({ issueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), sameDate: z.boolean() })
+    .optional(),
 });
 
 const assessmentSchema = z.strictObject({
