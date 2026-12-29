@@ -25,7 +25,12 @@ After every R8 session:
 
 ---
 
-## 0. Status (2026-12-02)
+## 0. Status (2026-12-28)
+
+**2026-12-28:** The console has a tab for this week and next week, each with its own Build button (§120, `d4bcb08`);
+Jan 7 was built from it. Same-date repeats of the last issue are no longer picked (§119, `45213ba`); the Jan 14 build is
+the first real one with that rule, and it needs Jan 7 submitted first. The editor has used Submit for the Dec 10, 17,
+24 and 31 issues. Still open on the finish line: R6 done and the hours number (#173).
 
 **2026-12-02:** Dec 10 published without Richmond Hill (#172). Vercel timer deployed; first run due 12-09.
 

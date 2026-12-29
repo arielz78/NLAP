@@ -4,6 +4,10 @@ Short, public-facing summary of work per session. One entry per session,
 newest at the top. The candid internal journal lives in `Execution_Log.md`
 (private); this is the distilled, shareable version.
 
+## 2026-12-28
+- The editor console now has a tab for this week's and next week's issue, each built on demand with one button; published issues are locked.
+- The weekly build no longer picks an event that ran in the previous issue for the same date, and labels events that ran before. Checked by replaying the last seven builds.
+
 ## 2026-12-22
 - Made the weekly build skip a second event source when its site is down, instead of stopping the whole build.
 

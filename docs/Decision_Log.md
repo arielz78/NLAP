@@ -2872,3 +2872,17 @@ repeats. With the rule there are none, and every section still has 5 picks and 5
 
 **Limits:** it needs the previous lineup to be submitted before the build. When it is not, the run receipt and log carry
 a warning and nothing is removed. An unreachable database stops the build before the paid call.
+
+---
+
+## 120. The Console Shows This Week and Next Week, Each Built on Its Own (2026-12-28)
+
+**Decision (Ariel):** the console has two tabs, the coming Thursday's issue and the one after. A week with no build is a
+blank page with its own Build button. The tabs move on Friday, the day after publish. Past issues have no tab, and the
+server refuses changes to them. The Wednesday build (§115) is unchanged and skips a week already built.
+
+**Why one week ahead and not two or three:** a build freezes its events. Of the 60 picks in the submitted 12-10 to
+12-31 lineups, 60 were collected 7 days before the issue date, 50 at 14 days and 29 at 21. An early build also cannot
+see the lineups in between, so it repeats more (§119).
+
+**Why Friday and not on Submit:** the editor may still reopen and fix an issue until it is published.
