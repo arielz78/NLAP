@@ -8,6 +8,7 @@ import {
   startBuild,
   torontoDate,
 } from "@/lib/server/build-week";
+import { openIssueDates } from "@/lib/weeks";
 
 export const dynamic = "force-dynamic";
 
@@ -26,13 +27,22 @@ export async function GET() {
   }
 }
 
-export async function POST() {
+/** Body: { issueDate }, one of the weeks with a tab. A page from before the tabs sends none. */
+export async function POST(request: Request) {
   try {
+    const today = torontoDate(new Date());
+    const body = (await request.json().catch(() => null)) as { issueDate?: unknown } | null;
+    const issueDate = body?.issueDate ?? nextIssueDate(today);
+    if (typeof issueDate !== "string" || !openIssueDates(today).includes(issueDate)) {
+      return NextResponse.json(
+        { error: "Only this week's and next week's issues can be built. Reload the page." },
+        { status: 400 },
+      );
+    }
     const run = await latestRun();
     if (run && run.status !== "completed") {
       return NextResponse.json({ error: "A build is already running." }, { status: 409 });
     }
-    const issueDate = nextIssueDate(torontoDate(new Date()));
     await startBuild(issueDate);
     return NextResponse.json({ issueDate, started: true }, { status: 202 });
   } catch (error) {

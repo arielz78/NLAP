@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { BuildWeekError } from "@/lib/server/build-week";
+import { BuildWeekError, torontoDate } from "@/lib/server/build-week";
 import { startConfirm } from "@/lib/server/confirm-issue";
 import {
   loadPostgresConfirmStatus,
@@ -8,6 +8,7 @@ import {
   WorkspaceUnavailableError,
 } from "@/lib/server/workspace-store";
 import { submissionIdSchema } from "@/lib/validation";
+import { isPastIssue, PastIssueError } from "@/lib/weeks";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,9 @@ export async function POST(_request: Request, { params }: Params) {
     const issueDate = await loadPostgresSubmissionIssueDate(submissionId.data);
     if (!issueDate) {
       return NextResponse.json({ error: "Submission not found." }, { status: 404 });
+    }
+    if (isPastIssue(issueDate, torontoDate(new Date()))) {
+      return NextResponse.json({ error: new PastIssueError().message }, { status: 409 });
     }
     const confirm = await loadPostgresConfirmStatus(submissionId.data);
     if (confirm?.status === "started") {

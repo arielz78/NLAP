@@ -23,6 +23,8 @@ import {
 import { assessReplacement } from "@/lib/replacement-rules";
 import { formatSchedule } from "@/lib/format-schedule";
 import { BuildWeekButton } from "@/components/build-week-button";
+import { WeekSwitcher } from "@/components/week-switcher";
+import type { Week } from "@/lib/weeks";
 import { ConfirmStatusPanel } from "@/components/confirm-status";
 
 const issueDateFormatter = new Intl.DateTimeFormat("en-CA", {
@@ -366,8 +368,10 @@ function AlternativeCard({
 
 export function EditorConsole({
   initialWorkspace,
+  weeks,
 }: {
   initialWorkspace: EditorWorkspace;
+  weeks: Week[];
 }) {
   const [workspace, setWorkspace] = useState(initialWorkspace);
   const [activeSection, setActiveSection] = useState<SectionId>("families");
@@ -731,7 +735,9 @@ export function EditorConsole({
           {isDemo && <span className="demo-pill">Demo · browser only</span>}
         </div>
         <div className="topbar-actions">
-          {!isDemo && <BuildWeekButton currentIssueDate={workspace.build.issueDate} />}
+          {!isDemo && (
+            <BuildWeekButton target={{ issueDate: workspace.build.issueDate, built: true }} />
+          )}
           <div className={`save-state ${saveState}`} role="status">
             {saveState === "saving" ? <Icon name="clock" /> : <Icon name="check" />}
             {saveState === "saving"
@@ -760,6 +766,12 @@ export function EditorConsole({
         </div>
       </header>
 
+      <WeekSwitcher
+        weeks={weeks.map((week) =>
+          week.issueDate === workspace.build.issueDate ? { ...week, submitted } : week,
+        )}
+        shownIssueDate={workspace.build.issueDate}
+      />
       {isDemo ? (
         <div className="demo-mode-banner" role="status">
           <span className="demo-mode-label">Demo mode</span>

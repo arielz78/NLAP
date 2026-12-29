@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
+/** The issue on screen. `built`: the console already has a build for it, so building again is a rebuild. */
+type BuildTarget = { issueDate: string; built: boolean };
+
 type BuildRun = {
   issueDate: string | null;
   status: string;
@@ -67,8 +70,11 @@ async function fetchBuildState(): Promise<BuildState | { error: string }> {
   }
 }
 
-/** Starts the build-week workflow and follows its latest run until it finishes. */
-export function BuildWeekButton({ currentIssueDate }: { currentIssueDate: string }) {
+const openWeek = (issueDate: string | null) =>
+  window.location.assign(issueDate ? `/?week=${issueDate}` : "/");
+
+/** Starts the build-week workflow for `target` and follows its latest run until it finishes. */
+export function BuildWeekButton({ target }: { target: BuildTarget }) {
   const [state, setState] = useState<BuildState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -125,7 +131,11 @@ export function BuildWeekButton({ currentIssueDate }: { currentIssueDate: string
     setStarting(true);
     setError(null);
     try {
-      const response = await fetch("/api/build-week", { method: "POST" });
+      const response = await fetch("/api/build-week", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ issueDate: target.issueDate }),
+      });
       const body = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "The build could not be started.");
       // GitHub takes a few seconds to list a new run; keep "starting" until it appears.
@@ -138,7 +148,7 @@ export function BuildWeekButton({ currentIssueDate }: { currentIssueDate: string
 
   if (!state && !error) return null;
   const run = state?.run;
-  const forThisIssue = run && state && run.issueDate === state.issueDate;
+  const forThisIssue = run && run.issueDate === target.issueDate;
 
   let status: React.ReactNode = null;
   if (error) status = <span className="build-week-status failed">{error}</span>;
@@ -150,10 +160,10 @@ export function BuildWeekButton({ currentIssueDate }: { currentIssueDate: string
         Building {run.issueDate ? day(run.issueDate) : ""} · {minutesSince(run.startedAt)} min
       </button>
     );
-  // Ready, and the console is still showing an older issue: offer to open the new slate.
-  else if (forThisIssue && run.conclusion === "success" && run.issueDate !== currentIssueDate)
+  // Finished since this page loaded, so the week has no tab yet: offer to open it.
+  else if (forThisIssue && run.conclusion === "success" && !target.built)
     status = (
-      <button type="button" className="build-week-pill ready" onClick={() => window.location.reload()}>
+      <button type="button" className="build-week-pill ready" onClick={() => openWeek(run.issueDate)}>
         ✓ {day(run.issueDate!)} slate ready · Open
       </button>
     );
@@ -213,7 +223,7 @@ export function BuildWeekButton({ currentIssueDate }: { currentIssueDate: string
               </p>
             )}
             {!running && run.conclusion === "success" && (
-              <button type="button" className="submit-button build-steps-open" onClick={() => window.location.reload()}>
+              <button type="button" className="submit-button build-steps-open" onClick={() => openWeek(run.issueDate)}>
                 Open the slate
               </button>
             )}
@@ -226,19 +236,19 @@ export function BuildWeekButton({ currentIssueDate }: { currentIssueDate: string
           type="button"
           className="build-week-button"
           // A finished build for this issue: ask first, because a rebuild repeats it and changes nothing.
-          onClick={() => (forThisIssue && run?.conclusion === "success" ? setConfirmingRebuild(true) : void start())}
+          onClick={() => (target.built || (forThisIssue && run?.conclusion === "success") ? setConfirmingRebuild(true) : void start())}
         >
-          {forThisIssue ? "Rebuild" : "Build"} {day(state.issueDate)} issue
+          {target.built || forThisIssue ? "Rebuild" : "Build"} {day(target.issueDate)} issue
         </button>
       )}
-      {confirmingRebuild && state && createPortal(
+      {confirmingRebuild && createPortal(
         <div
           className="modal-backdrop"
           role="presentation"
           onClick={(event) => event.target === event.currentTarget && setConfirmingRebuild(false)}
         >
           <div className="submit-dialog" role="dialog" aria-modal="true" aria-labelledby="rebuild-title">
-            <h2 id="rebuild-title">The {day(state.issueDate)} slate is already built.</h2>
+            <h2 id="rebuild-title">The {day(target.issueDate)} slate is already built.</h2>
             <p className="heading-copy">
               Rebuilding runs the same build again on the same events and gives the same slate. It costs
               nothing, but it changes nothing either. Your picks and changes are not affected.

@@ -172,6 +172,65 @@ svg {
   gap: 1.2rem;
 }
 
+.week-switcher {
+  width: min(1380px, 93.6vw);
+  margin: 1rem auto 0;
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+}
+
+.week-switcher a {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  background: white;
+  font-size: 0.82rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.week-switcher a.not-built {
+  color: var(--ink-soft);
+  background: transparent;
+}
+
+.unbuilt-week {
+  min-height: 60vh;
+  padding: 2rem 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  text-align: center;
+}
+
+.unbuilt-week h1,
+.unbuilt-week p {
+  margin: 0;
+}
+
+.unbuilt-week .build-week {
+  margin-top: 0.8rem;
+}
+
+.week-switcher a:hover {
+  background: #eef2f7;
+}
+
+.week-switcher a[aria-current="page"] {
+  color: white;
+  background: var(--navy);
+  border-color: var(--navy);
+}
+
+.week-switcher small {
+  display: block;
+  font-size: 0.7rem;
+}
+
 .build-week {
   display: flex;
   align-items: center;

@@ -8,6 +8,7 @@ import {
   WorkspaceUnavailableError,
 } from "@/lib/server/workspace-store";
 import { draftIdSchema, submitRequestSchema } from "@/lib/validation";
+import { PastIssueError } from "@/lib/weeks";
 
 export async function POST(
   request: Request,
@@ -48,7 +49,7 @@ export async function POST(
     return NextResponse.json({ ...result, confirmDispatch });
   } catch (error) {
     const status =
-      error instanceof StaleDraftError
+      error instanceof StaleDraftError || error instanceof PastIssueError
         ? 409
         : error instanceof WorkspaceUnavailableError
           ? 503

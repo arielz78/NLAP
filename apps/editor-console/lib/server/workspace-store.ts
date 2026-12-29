@@ -24,6 +24,16 @@ import {
   receiptToConfirmStatus,
 } from "@/lib/confirm-status";
 import { mockIssueBuild } from "@/lib/mock-issue";
+import { torontoDate } from "@/lib/server/build-week";
+import {
+  type BuildRow,
+  chooseWeek,
+  isEarlyBuild,
+  isPastIssue,
+  listWeeks,
+  PastIssueError,
+  type Week,
+} from "@/lib/weeks";
 
 const DEMO_DRAFT_ID = "20000000-0000-4000-8000-000000000001";
 const DEMO_EDITOR_IDENTITY = "demo-editor";
@@ -86,6 +96,11 @@ export class WorkspaceUnavailableError extends Error {
   constructor(message = "The production workspace is unavailable.", options?: ErrorOptions) {
     super(message, options);
   }
+}
+
+/** Past issues are locked: a late resubmit would start a second beehiiv draft. */
+function assertLiveIssue(build: IssueBuild) {
+  if (isPastIssue(build.issueDate, torontoDate(new Date()))) throw new PastIssueError();
 }
 
 export function resolveRuntimeConfig(
@@ -317,15 +332,38 @@ export class PostgresWorkspaceStore {
     return draftId ? this.loadWorkspaceByDraftId(draftId) : null;
   }
 
-  async loadLatestWorkspace() {
-    const builds = (await this.sql`
-      SELECT id
-      FROM issue_builds
-      ORDER BY issue_date DESC, build_version DESC
-      LIMIT 1
-    `) as unknown as Array<{ id: string }>;
+  /** Every published build with its current draft's state, for the week tabs. Read-only. */
+  async listBuilds(): Promise<BuildRow[]> {
+    const rows = (await this.sql`
+      SELECT
+        b.issue_date::text AS issue_date,
+        b.id,
+        b.build_version,
+        d.status
+      FROM issue_builds b
+      LEFT JOIN drafts d ON d.issue_build_id = b.id AND d.is_current
+    `) as unknown as Array<{
+      issue_date: string;
+      id: string;
+      build_version: number;
+      status: DraftSnapshot["status"] | null;
+    }>;
+    return rows.map((row) => ({
+      issueDate: row.issue_date,
+      buildId: row.id,
+      buildVersion: row.build_version,
+      draftStatus: row.status,
+    }));
+  }
 
-    return builds[0] ? this.loadWorkspaceForBuild(builds[0].id) : null;
+  /** The week asked for (or the default one), with no workspace when it is not built yet. */
+  async loadConsole(requestedWeek: string | undefined, today: string): Promise<ConsoleView> {
+    const weeks = listWeeks(await this.listBuilds(), today);
+    const shown = chooseWeek(weeks, requestedWeek);
+    const workspace = shown.buildId ? await this.loadWorkspaceForBuild(shown.buildId) : null;
+    if (shown.buildId && !workspace) throw new WorkspaceUnavailableError();
+    const { issueDate } = shown;
+    return { workspace, weeks, issueDate, early: isEarlyBuild(issueDate, today) };
   }
 
   private async duplicateCommand(
@@ -384,6 +422,7 @@ export class PostgresWorkspaceStore {
     }>;
 
     if (!rows[0]) throw new Error("Draft not found.");
+    assertLiveIssue(rows[0].bundle);
     if (!rows[0].is_current || rows[0].revision !== expectedRevision) {
       throw new StaleDraftError();
     }
@@ -470,6 +509,7 @@ export class PostgresWorkspaceStore {
 
     const workspace = await this.loadWorkspaceByDraftId(draftId);
     if (!workspace) throw new Error("Draft not found.");
+    assertLiveIssue(workspace.build);
     if (workspace.submission) throw new Error("This revision has already been submitted.");
     if (workspace.draft.revision !== expectedRevision) throw new StaleDraftError();
 
@@ -620,6 +660,7 @@ export class PostgresWorkspaceStore {
     if (!workspace?.submission || workspace.submission.submissionId !== submissionId) {
       throw new Error("Submission not found.");
     }
+    assertLiveIssue(workspace.build);
     if (
       workspace.draft.status !== "submitted" ||
       workspace.draft.revision !== expectedRevision
@@ -785,14 +826,39 @@ function productionStore() {
   );
 }
 
-export async function loadEditorWorkspace(): Promise<EditorWorkspace> {
+export interface ConsoleView {
+  /** Null when the week on screen has no build yet. */
+  workspace: EditorWorkspace | null;
+  weeks: Week[];
+  issueDate: string;
+  early: boolean;
+}
+
+export async function loadConsole(requestedWeek?: string): Promise<ConsoleView> {
   const config = resolveRuntimeConfig();
-  return loadEditorWorkspaceForConfig(config, async () => {
-    return PostgresWorkspaceStore.connect(
+  if (config.mode === "demo") {
+    const workspace = demoWorkspace();
+    return { workspace, weeks: [], issueDate: workspace.build.issueDate, early: false };
+  }
+  try {
+    return await PostgresWorkspaceStore.connect(
       config.connectionString!,
       config.editorIdentity,
-    ).loadLatestWorkspace();
-  });
+    ).loadConsole(requestedWeek, torontoDate(new Date()));
+  } catch (error) {
+    if (error instanceof WorkspaceUnavailableError) throw error;
+    throw new WorkspaceUnavailableError(
+      "The production workspace could not be loaded from PostgreSQL.",
+      { cause: error },
+    );
+  }
+}
+
+export async function loadEditorWorkspace(): Promise<EditorWorkspace> {
+  return loadEditorWorkspaceForConfig(
+    resolveRuntimeConfig(),
+    async () => (await loadConsole()).workspace,
+  );
 }
 
 export async function loadEditorWorkspaceForConfig(

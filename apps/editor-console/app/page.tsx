@@ -1,11 +1,12 @@
 import { EditorConsole } from "@/components/editor-console";
-import { loadEditorWorkspace } from "@/lib/server/workspace-store";
+import { UnbuiltWeek } from "@/components/unbuilt-week";
+import { loadConsole } from "@/lib/server/workspace-store";
 
 export const dynamic = "force-dynamic";
 
-async function getWorkspace() {
+async function getConsole(week?: string) {
   try {
-    return { workspace: await loadEditorWorkspace(), unavailable: false as const };
+    return { view: await loadConsole(week), unavailable: false as const };
   } catch (error) {
     // The page shows one blocking message for every cause; the server log names the cause.
     // A driver error can quote the connection string, so it is hidden before logging.
@@ -18,14 +19,24 @@ async function getWorkspace() {
     console.error(
       `Workspace unavailable: ${describe(error)}${cause ? ` Cause: ${describe(cause)}` : ""}`,
     );
-    return { workspace: null, unavailable: true as const };
+    return { view: null, unavailable: true as const };
   }
 }
 
-export default async function Home() {
-  const result = await getWorkspace();
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ week?: string | string[] }>;
+}) {
+  const { week } = await searchParams;
+  const result = await getConsole(typeof week === "string" ? week : undefined);
   if (!result.unavailable) {
-    return <EditorConsole initialWorkspace={result.workspace} />;
+    const { workspace, weeks, issueDate, early } = result.view;
+    return workspace ? (
+      <EditorConsole key={workspace.build.id} initialWorkspace={workspace} weeks={weeks} />
+    ) : (
+      <UnbuiltWeek key={issueDate} weeks={weeks} issueDate={issueDate} early={early} />
+    );
   }
 
   return (
